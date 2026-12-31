@@ -43,6 +43,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [mobileTab, setMobileTab] = useState<'stage' | 'pitch' | 'rivals'>('stage');
   const [selectedRivalId, setSelectedRivalId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const serverOffsetRef = useRef<number>(0);
 
   const wsRef = useRef<WebSocket | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
@@ -146,6 +147,9 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         try {
           const msg = JSON.parse(ev.data as string) as ServerWsMessage;
           if (msg.type === 'welcome') {
+            if (typeof msg.state.serverTime === 'number') {
+              serverOffsetRef.current = msg.state.serverTime - Date.now();
+            }
             setRoom(msg.state);
             setMyId(msg.managerId);
             setIsSpectator(msg.isSpectator);
@@ -162,6 +166,9 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               );
             }
           } else if (msg.type === 'state') {
+            if (typeof msg.state.serverTime === 'number') {
+              serverOffsetRef.current = msg.state.serverTime - Date.now();
+            }
             setRoom(msg.state);
           } else if (msg.type === 'error') {
             showToast(msg.message);
@@ -197,7 +204,6 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   );
   const isHost = Boolean(me?.isHost);
 
-  const timeLeftMs = room?.phaseEndsAt ? Math.max(0, room.phaseEndsAt - nowMs) : 0;
   const totalPhaseMs =
     room?.phase === 'steal'
       ? 6500
@@ -206,6 +212,9 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         : room?.phase === 'reveal'
           ? 3200
           : (room?.config.bidTimerSec ?? 12) * 1000;
+  const serverNow = nowMs + serverOffsetRef.current;
+  const rawLeftMs = room?.phaseEndsAt ? Math.max(0, room.phaseEndsAt - serverNow) : 0;
+  const timeLeftMs = Math.min(totalPhaseMs, rawLeftMs);
   const timerPct = Math.min(100, Math.max(0, (timeLeftMs / Math.max(1, totalPhaseMs)) * 100));
   const timerColor = timerPct > 45 ? '#10b981' : timerPct > 22 ? '#f59e0b' : '#f43f5e';
 
@@ -460,16 +469,9 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       </div>
 
       {/* Main 3-Column Broadcast Arena */}
-      <main className="room-arena">
+      <main className="room-arena" data-mobile-tab={mobileTab}>
         {/* Left Sidebar: My Pitch + Quick Rules */}
-        <aside
-          className="arena-panel"
-          style={{
-            display: mobileTab === 'rivals' ? 'none' : 'flex',
-            flexDirection: 'column',
-            gap: 14,
-          }}
-        >
+        <aside className="arena-panel arena-left">
           {me ? (
             <PitchBoard manager={me} formation={room.config.formation} highlight />
           ) : room.managers[0] ? (
@@ -548,7 +550,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         </aside>
 
         {/* Center Stage */}
-        <section className="stage-panel">
+        <section className="stage-panel arena-stage">
           {/* Dramatic Chaos Event Overlay */}
           {room.phase === 'event' && room.activeEvent && (
             <div className="chaos-banner">
@@ -972,14 +974,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         </section>
 
         {/* Right Sidebar: Rivals + Live Feed */}
-        <aside
-          className="arena-panel"
-          style={{
-            display: mobileTab === 'pitch' ? 'none' : 'flex',
-            flexDirection: 'column',
-            gap: 14,
-          }}
-        >
+        <aside className="arena-panel arena-right">
           <div>
             <div className="field-label" style={{ marginBottom: 8 }}>
               Managers ({room.managers.length})

@@ -1159,6 +1159,7 @@ a {
 }
 
 .obs-watermark {
+  display: none;
   position: fixed;
   right: 16px;
   bottom: 12px;
@@ -1172,6 +1173,10 @@ a {
   font-weight: 700;
   color: rgba(248, 250, 252, 0.8);
   pointer-events: none;
+}
+
+.obs-mode .obs-watermark {
+  display: block;
 }
 
 .room-topbar {
@@ -1196,11 +1201,35 @@ a {
   min-height: calc(100vh - 60px);
 }
 
+.arena-left,
+.arena-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 @media (max-width: 1120px) {
   .room-arena {
     grid-template-columns: 1fr;
     padding: 12px;
     min-height: auto;
+  }
+  .room-arena[data-mobile-tab="stage"] .arena-left,
+  .room-arena[data-mobile-tab="stage"] .arena-right {
+    display: none;
+  }
+  .room-arena[data-mobile-tab="pitch"] .arena-stage,
+  .room-arena[data-mobile-tab="pitch"] .arena-right {
+    display: none;
+  }
+  .room-arena[data-mobile-tab="rivals"] .arena-stage,
+  .room-arena[data-mobile-tab="rivals"] .arena-left {
+    display: none;
+  }
+  .arena-left {
+    max-width: 460px;
+    width: 100%;
+    margin: 0 auto;
   }
 }
 

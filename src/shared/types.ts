@@ -253,6 +253,7 @@ export interface PublicRoomState {
   previousPhase: RoomPhase | null;
   createdAt: number;
   updatedAt: number;
+  serverTime: number;
   config: RoomConfig;
   managers: ManagerState[];
   spectatorCount: number;

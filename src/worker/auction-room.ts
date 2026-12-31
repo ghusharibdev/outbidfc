@@ -279,6 +279,7 @@ export class AuctionRoom extends DurableObject<Env> {
       previousPhase: s.previousPhase,
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
+      serverTime: Date.now(),
       config: s.config,
       managers: s.managers,
       spectatorCount: spectators,
