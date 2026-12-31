@@ -438,12 +438,12 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               maxLength={22}
               style={{ marginBottom: 12 }}
             />
-            <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               {room.phase === 'lobby' && (
                 <button
                   type="button"
                   className="btn btn-primary btn-md"
-                  style={{ flex: 1 }}
+                  style={{ flex: '1 1 150px' }}
                   onClick={() => {
                     sendMsg({ type: 'join', name: joinName.trim() || 'Manager' });
                     setNeedsJoinPrompt(false);
@@ -455,7 +455,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               <button
                 type="button"
                 className="btn btn-secondary btn-md"
-                style={{ flex: 1 }}
+                style={{ flex: '1 1 130px' }}
                 onClick={() => {
                   sendMsg({ type: 'join', name: joinName.trim() || 'Spectator', spectate: true });
                   setNeedsJoinPrompt(false);
@@ -1100,9 +1100,10 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                               key={p.lotNumber}
                               style={{
                                 display: 'flex',
+                                flexWrap: 'wrap',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
-                                gap: 8,
+                                gap: '4px 8px',
                                 padding: '6px 10px',
                                 borderRadius: 8,
                                 background: 'rgba(255,255,255,0.03)',

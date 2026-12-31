@@ -233,7 +233,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
               setError(null);
             }}
           >
-            Custom CSV / JSON
+            Custom Pool
           </button>
         </div>
 
@@ -468,7 +468,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                 <option value={3}>3 tokens</option>
               </select>
             </div>
-            <div>
+            <div className="lobby-num-last">
               <label className="field-label" htmlFor="bots-select">
                 AI Bots
               </label>

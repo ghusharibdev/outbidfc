@@ -641,10 +641,10 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
   const hasCheckout = opts.checkoutUrl.trim().startsWith('http');
 
   const proCtaHtml = hasPaddlePro
-    ? `<button type="button" class="btn btn-primary btn-lg" data-paddle-price="${escapeHtml(opts.paddleProPriceId!.trim())}">Upgrade to Creator Pro — $9/mo</button>`
+    ? `<button type="button" class="btn btn-primary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleProPriceId!.trim())}">Upgrade to Creator Pro — $9/mo</button>`
     : hasCheckout
-      ? `<a href="${escapeHtml(opts.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Upgrade to Creator Pro</a>`
-      : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg">Request Creator Pro Access</a>`;
+      ? `<a href="${escapeHtml(opts.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg btn-block">Upgrade to Creator Pro</a>`
+      : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg btn-block">Request Creator Pro Access</a>`;
 
   const setupCtaHtml = hasPaddleSetup
     ? `<button type="button" class="btn btn-secondary btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
