@@ -287,14 +287,14 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     <div className={obsMode ? 'obs-mode' : ''}>
       {/* Top Broadcast Bar */}
       <header className="room-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div className="room-topbar-left">
           <a href="/" className="brand-text obs-hide" style={{ fontSize: '1.05rem' }}>
             Outbid<span className="brand-accent">FC</span>
           </a>
           <span className={`pill ${room.config.mode === 'fc-mobile' ? 'pill-cyan' : 'pill-amber'}`}>
             {room.config.mode === 'fc-mobile' ? 'FC Mobile' : 'EA FC 27'}
           </span>
-          <span className="tabular" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+          <span className="tabular hide-mobile" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
             {room.config.poolName}
           </span>
           <button
@@ -303,14 +303,14 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             onClick={copyInvite}
             style={{ padding: '4px 10px' }}
           >
-            {copied ? '✓ Copied link' : `Code: ${room.code}`}
+            {copied ? '✓ Copied' : room.code}
           </button>
           <span style={{ fontSize: '0.78rem', color: connected ? '#34d399' : '#fbbf24' }}>
-            {connected ? '● Live' : '● Reconnecting…'}
+            {connected ? '● Live' : '● Sync…'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="room-topbar-right">
           <span className="mono-muted">
             Lot {room.lotIndex}/{room.totalDeck}
           </span>
@@ -318,13 +318,14 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             type="button"
             className="btn btn-ghost btn-sm obs-hide"
             onClick={() => setMuted((m) => !m)}
-            style={{ padding: '5px 10px' }}
+            style={{ padding: '5px 9px' }}
+            aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
           >
-            {muted ? '🔇 Muted' : '🔊 SFX'}
+            {muted ? '🔇' : '🔊'}
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${obsMode ? 'btn-amber' : 'btn-secondary'}`}
+            className={`btn btn-sm hide-mobile ${obsMode ? 'btn-amber' : 'btn-secondary'}`}
             onClick={() => setObsMode((o) => !o)}
             style={{ padding: '5px 10px' }}
           >
@@ -436,15 +437,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       )}
 
       {/* Mobile View Switcher */}
-      <div
-        className="obs-hide"
-        style={{
-          display: 'none',
-          gap: 6,
-          padding: '10px 12px 0',
-        }}
-        id="mobile-tabs"
-      >
+      <div className="obs-hide mobile-tabs-bar" id="mobile-tabs">
         <button
           type="button"
           className={`btn btn-sm ${mobileTab === 'stage' ? 'btn-primary' : 'btn-ghost'}`}
@@ -551,6 +544,29 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
 
         {/* Center Stage */}
         <section className="stage-panel arena-stage">
+          {/* Compact Mobile Budget/HUD Strip */}
+          {me && !isSpectator && room.phase !== 'lobby' && room.phase !== 'finished' && (
+            <div className="mobile-hud-strip obs-hide">
+              <div className="mobile-hud-item">
+                <span>Budget</span>
+                <strong style={{ color: '#6ee7b7' }}>{formatMoney(me.budget)}</strong>
+              </div>
+              <div className="mobile-hud-item">
+                <span>Max Bid</span>
+                <strong>{formatMoney(myMaxBid)}</strong>
+              </div>
+              <div className="mobile-hud-item">
+                <span>Squad</span>
+                <strong>{me.squad.length}/11</strong>
+              </div>
+              <div className="mobile-hud-item">
+                <span>Steals</span>
+                <strong style={{ color: me.stealTokens > 0 ? '#fda4af' : '#94a3b8' }}>
+                  {me.stealTokens}
+                </strong>
+              </div>
+            </div>
+          )}
           {/* Dramatic Chaos Event Overlay */}
           {room.phase === 'event' && room.activeEvent && (
             <div className="chaos-banner">
@@ -818,13 +834,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                         🚫 TRANSFER BANNED ({me.transferBanLots} lot(s) remaining)
                       </div>
                     ) : (
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                          gap: 8,
-                        }}
-                      >
+                      <div className="bid-actions-grid">
                         <button
                           type="button"
                           className="btn btn-primary btn-md tabular"
@@ -1106,12 +1116,6 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
           {brandName.trim() ? brandName.trim() : 'OutbidFC'}
         </div>
       )}
-
-      <style>{`
-        @media (max-width: 1120px) {
-          #mobile-tabs { display: flex !important; }
-        }
-      `}</style>
     </div>
   );
 };

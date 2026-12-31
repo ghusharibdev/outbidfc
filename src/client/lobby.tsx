@@ -200,20 +200,9 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   };
 
   return (
-    <div className="surface-card" style={{ padding: 24 }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-          marginBottom: 20,
-          paddingBottom: 16,
-          borderBottom: '1px solid var(--border)',
-        }}
-      >
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div className="surface-card lobby-card">
+      <div className="lobby-header-bar">
+        <div className="lobby-tabs">
           <button
             type="button"
             className={`btn btn-sm ${tab === 'create' ? 'btn-primary' : 'btn-ghost'}`}
@@ -315,13 +304,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
         </form>
       ) : (
         <div style={{ display: 'grid', gap: 18 }}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-              gap: 14,
-            }}
-          >
+          <div className="lobby-grid-top">
             <div>
               <label className="field-label" htmlFor="host-name">
                 Your Name
@@ -426,13 +409,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             </div>
           )}
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
-              gap: 12,
-            }}
-          >
+          <div className="lobby-grid-nums">
             <div>
               <label className="field-label" htmlFor="budget-input">
                 Budget ($M)
@@ -569,7 +546,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             </div>
           )}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 6 }}>
+          <div className="lobby-cta-row">
             <button
               type="button"
               className="btn btn-primary btn-lg"
