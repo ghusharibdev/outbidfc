@@ -399,8 +399,16 @@ export function simulateAuctionSummary(
       const sa = summaryById.get(a.id)!;
       const sb = summaryById.get(b.id)!;
       const seed = seededHash(`${roomCode}:${a.id}:${b.id}`);
-      const powerA = sa.avgOvr * 0.7 + sa.squadCount * 3.8 + sa.valueEfficiency * 0.08;
-      const powerB = sb.avgOvr * 0.7 + sb.squadCount * 3.8 + sb.valueEfficiency * 0.08;
+      const powerA =
+        sa.avgOvr * 0.7 +
+        sa.squadCount * 3.8 +
+        sa.valueEfficiency * 0.08 +
+        a.squad.filter((p) => p.isDoubleValue).length * 1.8;
+      const powerB =
+        sb.avgOvr * 0.7 +
+        sb.squadCount * 3.8 +
+        sb.valueEfficiency * 0.08 +
+        b.squad.filter((p) => p.isDoubleValue).length * 1.8;
       const edge = Math.max(-2.2, Math.min(2.2, (powerA - powerB) / 5));
 
       const rawA = Math.round(Math.max(0, 1.4 + edge + ((seed % 5) - 2) * 0.45));

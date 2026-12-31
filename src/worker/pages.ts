@@ -732,6 +732,33 @@ ${entries}
 </urlset>`;
 }
 
+export function renderNotFoundPage(origin: string): string {
+  const content = `
+  <main class="section">
+    <div class="container narrow" style="text-align:center; padding: 60px 20px;">
+      <span class="pill pill-rose" style="margin-bottom: 14px;">404 · Not Found</span>
+      <h1 class="page-h1">That Pitch Doesn&apos;t Exist</h1>
+      <p class="hero-subtitle mx-auto">
+        The page you requested moved or never existed. Jump right back into a live auction arena below.
+      </p>
+      <div class="cta-row" style="justify-content:center;">
+        <a href="/fc-mobile" class="btn btn-primary btn-lg">FC Mobile Arena</a>
+        <a href="/fc-27" class="btn btn-secondary btn-lg">EA FC 27 Arena</a>
+        <a href="/blog" class="btn btn-ghost btn-lg">Guides</a>
+      </div>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'Page Not Found | OutbidFC',
+    description: 'The requested OutbidFC page could not be found.',
+    canonicalUrl: `${origin}/404`,
+    origin,
+    noIndex: true,
+    content,
+  });
+}
+
 export function renderRobotsTxt(origin: string): string {
   return `User-agent: *
 Allow: /

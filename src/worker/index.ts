@@ -5,6 +5,7 @@ import {
   renderBlogPostPage,
   renderHomePage,
   renderModePage,
+  renderNotFoundPage,
   renderProPage,
   renderRobotsTxt,
   renderRoomPage,
@@ -192,7 +193,7 @@ app.get('/api/rooms/:code/ws', async (c) => {
 
 app.notFound((c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderHomePage(origin), 404);
+  return c.html(renderNotFoundPage(origin), 404);
 });
 
 export default app;

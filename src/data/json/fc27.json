@@ -2554,7 +2554,8 @@
             "def": 56,
             "phy": 69
           },
-          "nationCode": "BR"
+          "nationCode": "BR",
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Zico6.jpg/330px-Zico6.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
         },
         {
           "id": "fi-23",
@@ -2575,7 +2576,8 @@
             "def": 72,
             "phy": 66
           },
-          "nationCode": "ES"
+          "nationCode": "ES",
+          "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Xavi%2C_Persepolis_vs._Al_Sadd%2C_20190520_02_%28cropped%29.jpg/330px-Xavi%2C_Persepolis_vs._Al_Sadd%2C_20190520_02_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail"
         },
         {
           "id": "fi-24",

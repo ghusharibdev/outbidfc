@@ -32,6 +32,8 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [hideWatermark, setHideWatermark] = useState(false);
 
   const [room, setRoom] = useState<PublicRoomState | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [selectedSummaryMgrId, setSelectedSummaryMgrId] = useState<string | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -94,14 +96,14 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
 
   useEffect(() => {
     if (!room?.phaseEndsAt || room.phase !== 'bidding') return;
-    const sec = Math.ceil((room.phaseEndsAt - nowMs) / 1000);
+    const sec = Math.ceil((room.phaseEndsAt - (nowMs + serverOffsetRef.current)) / 1000);
     if (sec <= 3 && sec >= 1 && sec !== prevSecRef.current) {
       sounds.tick();
       prevSecRef.current = sec;
     }
   }, [nowMs, room?.phaseEndsAt, room?.phase]);
 
-  // WebSocket connect + reconnect
+  // WebSocket connect + reconnect (with 404 check so invalid codes don't spin forever)
   useEffect(() => {
     let closedByUnmount = false;
     let retryTimer: number | null = null;
@@ -186,7 +188,19 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       };
     };
 
-    connect();
+    fetch(`/api/rooms/${roomCode}/state`)
+      .then((res) => {
+        if (closedByUnmount) return;
+        if (res.status === 404) {
+          setNotFound(true);
+          return;
+        }
+        connect();
+      })
+      .catch(() => {
+        if (!closedByUnmount) connect();
+      });
+
     return () => {
       closedByUnmount = true;
       if (retryTimer) clearTimeout(retryTimer);
@@ -239,6 +253,25 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
     showToast('Summary copied to clipboard!');
   };
+
+  if (notFound) {
+    return (
+      <div className="room-loading" style={{ padding: 24, textAlign: 'center' }}>
+        <span className="pill pill-rose">Room Not Found</span>
+        <h1 style={{ fontSize: 'clamp(1.7rem, 4vw, 2.3rem)', margin: '6px 0 0' }}>
+          Room {roomCode} Doesn&apos;t Exist
+        </h1>
+        <p style={{ maxWidth: 420, margin: 0, color: 'var(--text-muted)' }}>
+          Double-check the 6-character code or launch a brand-new FC Mobile or EA FC 27 auction room below.
+        </p>
+        <div className="cta-row" style={{ justifyContent: 'center', marginTop: 8 }}>
+          <a href="/fc-mobile" className="btn btn-primary btn-md">New FC Mobile Room</a>
+          <a href="/fc-27" className="btn btn-secondary btn-md">New EA FC 27 Room</a>
+          <a href="/" className="btn btn-ghost btn-md">Home</a>
+        </div>
+      </div>
+    );
+  }
 
   if (!room) {
     return (
@@ -833,6 +866,38 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                       >
                         🚫 TRANSFER BANNED ({me.transferBanLots} lot(s) remaining)
                       </div>
+                    ) : activeLot.highestBidderId === me.id ? (
+                      <div
+                        style={{
+                          textAlign: 'center',
+                          padding: '13px 16px',
+                          borderRadius: 12,
+                          background: 'rgba(16,185,129,0.14)',
+                          border: '1px solid rgba(16,185,129,0.45)',
+                          color: '#6ee7b7',
+                          fontWeight: 700,
+                          fontSize: '0.96rem',
+                        }}
+                      >
+                        ✓ You lead at {formatMoney(activeLot.currentBid)} — waiting for rivals…
+                      </div>
+                    ) : !canBidSlot ? (
+                      <div
+                        style={{
+                          textAlign: 'center',
+                          padding: '12px 16px',
+                          borderRadius: 12,
+                          background: 'rgba(255,255,255,0.05)',
+                          border: '1px solid var(--border)',
+                          color: 'var(--text-muted)',
+                          fontWeight: 600,
+                          fontSize: '0.9rem',
+                        }}
+                      >
+                        {activeLot.card.posGroup === 'GK'
+                          ? 'Your GK slot is already filled.'
+                          : 'Your starting XI is already full.'}
+                      </div>
                     ) : (
                       <div className="bid-actions-grid">
                         <button
@@ -946,23 +1011,142 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {room.summary.standings.map((s, idx) => (
-                      <tr key={s.managerId} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700 }}>{idx + 1}</td>
-                        <td style={{ padding: '10px 6px', fontWeight: 600 }}>
-                          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: s.color, marginRight: 8 }} />
-                          {s.name}
-                        </td>
-                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.squadCount}/11</td>
-                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.avgOvr}</td>
-                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.wins}-{s.draws}-{s.losses}</td>
-                        <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700, color: '#34d399' }}>{s.points}</td>
-                        <td className="tabular" style={{ padding: '10px 6px' }}>{formatMoney(s.budgetLeft)}</td>
-                      </tr>
-                    ))}
+                    {room.summary.standings.map((s, idx) => {
+                      const activeRow =
+                        (selectedSummaryMgrId ?? room.summary?.championId) === s.managerId;
+                      return (
+                        <tr
+                          key={s.managerId}
+                          onClick={() => setSelectedSummaryMgrId(s.managerId)}
+                          style={{
+                            borderBottom: '1px solid var(--border)',
+                            cursor: 'pointer',
+                            background: activeRow ? 'rgba(16,185,129,0.08)' : 'transparent',
+                          }}
+                        >
+                          <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700 }}>{idx + 1}</td>
+                          <td style={{ padding: '10px 6px', fontWeight: 600 }}>
+                            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: s.color, marginRight: 8 }} />
+                            {s.name}
+                          </td>
+                          <td className="tabular" style={{ padding: '10px 6px' }}>{s.squadCount}/11</td>
+                          <td className="tabular" style={{ padding: '10px 6px' }}>{s.avgOvr}</td>
+                          <td className="tabular" style={{ padding: '10px 6px' }}>{s.wins}-{s.draws}-{s.losses}</td>
+                          <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700, color: '#34d399' }}>{s.points}</td>
+                          <td className="tabular" style={{ padding: '10px 6px' }}>{formatMoney(s.budgetLeft)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+
+              {room.summary.matches.length > 0 && (
+                <div>
+                  <div className="field-label" style={{ marginBottom: 8 }}>Simulated League Results</div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                      gap: 8,
+                    }}
+                  >
+                    {room.summary.matches.map((mt, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '8px 12px',
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.04)',
+                          border: '1px solid var(--border)',
+                          fontSize: '0.82rem',
+                        }}
+                      >
+                        <span style={{ fontWeight: mt.winnerId === mt.homeId ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {mt.homeName}
+                        </span>
+                        <span className="num-display" style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fcd34d', flexShrink: 0 }}>
+                          {mt.homeGoals} – {mt.awayGoals}
+                        </span>
+                        <span style={{ fontWeight: mt.winnerId === mt.awayId ? 700 : 500, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {mt.awayName}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(() => {
+                const targetId = selectedSummaryMgrId ?? room.summary?.championId;
+                const inspected = room.managers.find((m) => m.id === targetId);
+                if (!inspected) return null;
+                return (
+                  <div className="surface-card" style={{ padding: 14 }}>
+                    <div className="field-label" style={{ marginBottom: 10 }}>
+                      Inspecting Final Squad — {inspected.name} (tap any standings row to switch)
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                        gap: 14,
+                        alignItems: 'start',
+                      }}
+                    >
+                      <div style={{ maxWidth: 280, width: '100%', margin: '0 auto' }}>
+                        <PitchBoard manager={inspected} formation={room.config.formation} highlight />
+                      </div>
+                      <div style={{ display: 'grid', gap: 6 }}>
+                        {inspected.squad.length === 0 ? (
+                          <div className="mono-muted">No players drafted.</div>
+                        ) : (
+                          inspected.squad.map((p) => (
+                            <div
+                              key={p.lotNumber}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                background: 'rgba(255,255,255,0.03)',
+                                border: '1px solid var(--border)',
+                                fontSize: '0.8rem',
+                              }}
+                            >
+                              <span>
+                                <strong className="num-display" style={{ fontSize: '0.96rem', marginRight: 6 }}>
+                                  {p.card.ovr}
+                                </strong>
+                                {p.card.name} <span className="mono-muted">({p.slotLabel})</span>
+                                {p.isDoubleValue && (
+                                  <span className="pill pill-amber" style={{ marginLeft: 6, fontSize: '0.6rem', padding: '1px 5px' }}>
+                                    2×
+                                  </span>
+                                )}
+                                {p.stolen && (
+                                  <span className="pill pill-rose" style={{ marginLeft: 6, fontSize: '0.6rem', padding: '1px 5px' }}>
+                                    STOLEN
+                                  </span>
+                                )}
+                              </span>
+                              <span className="tabular" style={{ fontWeight: 700, color: '#6ee7b7' }}>
+                                {formatMoney(p.paid)}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                 <button type="button" className="btn btn-primary btn-md" onClick={copySummary}>

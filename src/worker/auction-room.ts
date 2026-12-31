@@ -716,6 +716,31 @@ export class AuctionRoom extends DurableObject<Env> {
         }
         mgr.passedLotNumber = s.activeLot.lotNumber;
         this.pushFeed(s, { kind: 'system', actor: mgr.name, text: `${mgr.name} passed.` });
+
+        // Fast-close lot if every other eligible human manager has passed (or leads) and no bot can bid
+        const lot = s.activeLot;
+        const minNext =
+          lot.highestBidderId === null ? lot.openingBid : lot.currentBid + s.config.bidIncrement;
+        const someoneStillActive = s.managers.some((m) => {
+          if (m.id === lot.highestBidderId) return false;
+          if (m.transferBanLots > 0) return false;
+          if (m.passedLotNumber === lot.lotNumber) return false;
+          if (!findOpenSlot(m.squad, s.config.formation, lot.card.posGroup, true)) return false;
+          const max = computeMaxBid(
+            m.budget,
+            m.squad,
+            s.config.formation,
+            s.config.minReservePerSlot,
+          );
+          if (minNext > max) return false;
+          return true;
+        });
+        if (!someoneStillActive && s.phaseEndsAt && s.phaseEndsAt - Date.now() > 1800) {
+          s.phaseEndsAt = Date.now() + 1800;
+          s.nextBotTickAt = null;
+          await this.scheduleNextAlarm(s);
+        }
+
         this.saveState(s);
         this.broadcastState();
         return;
@@ -860,6 +885,9 @@ export class AuctionRoom extends DurableObject<Env> {
     if (mgr.transferBanLots > 0) {
       return { ok: false, error: `Transfer banned for ${mgr.transferBanLots} more lot(s).` };
     }
+    if (s.activeLot.highestBidderId === mgr.id) {
+      return { ok: false, error: 'You already hold the highest bid.' };
+    }
     const openSlot = findOpenSlot(mgr.squad, s.config.formation, s.activeLot.card.posGroup, true);
     if (!openSlot) {
       return { ok: false, error: 'Your squad is already full.' };
@@ -984,6 +1012,7 @@ export class AuctionRoom extends DurableObject<Env> {
           paid: lot.currentBid,
           deal,
           stolen: wasStolen,
+          isDoubleValue: lot.isDoubleValue,
           lotNumber: lot.lotNumber,
         });
         if (!wasStolen) {
@@ -1091,15 +1120,22 @@ export class AuctionRoom extends DurableObject<Env> {
       }
       case 'taxAudit': {
         const richest = [...eligible].sort((a, b) => b.budget - a.budget)[0];
-        const tax = Math.max(10, Math.round(richest.budget * 0.12));
-        richest.budget = Math.max(0, richest.budget - tax);
+        const rawTax = Math.max(10, Math.round(richest.budget * 0.12));
+        const reserveFloor =
+          s.config.minReservePerSlot * countOpenSlots(richest.squad, s.config.formation);
+        const nextBudget = Math.max(reserveFloor, richest.budget - rawTax);
+        const actualTax = richest.budget - nextBudget;
+        richest.budget = nextBudget;
         return {
           type: 'taxAudit',
           title: 'LUXURY TAX AUDIT',
-          description: `League taxes top cash holder ${richest.name} for ${formatMoney(tax)}!`,
+          description:
+            actualTax > 0
+              ? `League taxes top cash holder ${richest.name} for ${formatMoney(actualTax)}!`
+              : `${richest.name} avoided Luxury Tax thanks to reserve protection!`,
           targetManagerId: richest.id,
           targetManagerName: richest.name,
-          amount: -tax,
+          amount: -actualTax,
           endsAt,
         };
       }
@@ -1132,10 +1168,16 @@ export class AuctionRoom extends DurableObject<Env> {
   }
 
   private advanceToNextLot(s: StoredRoomState, skipEvent = false): void {
-    // Decrement bans
-    for (const m of s.managers) {
-      if (m.transferBanLots > 0) m.transferBanLots -= 1;
-      m.passedLotNumber = null;
+    // Decrement bans only when moving to a genuinely new lot (not right after the event banner!)
+    if (!skipEvent) {
+      for (const m of s.managers) {
+        if (m.transferBanLots > 0) m.transferBanLots -= 1;
+        m.passedLotNumber = null;
+      }
+    } else {
+      for (const m of s.managers) {
+        m.passedLotNumber = null;
+      }
     }
 
     const anyoneNeedsPlayers = s.managers.some(
@@ -1241,7 +1283,10 @@ export class AuctionRoom extends DurableObject<Env> {
               s.config.formation,
               s.config.minReservePerSlot,
             );
-            return max >= stealPrice && countOpenSlots(m.squad, s.config.formation) > 0;
+            return (
+              max >= stealPrice &&
+              Boolean(findOpenSlot(m.squad, s.config.formation, lot.card.posGroup, true))
+            );
           });
 
         if (anyoneCanSteal) {
@@ -1309,7 +1354,7 @@ export class AuctionRoom extends DurableObject<Env> {
         if (m.id === lot.highestBidderId) return false;
         if (m.transferBanLots > 0) return false;
         if (m.passedLotNumber === lot.lotNumber) return false;
-        return countOpenSlots(m.squad, s.config.formation) > 0;
+        return Boolean(findOpenSlot(m.squad, s.config.formation, lot.card.posGroup, true));
       }),
     );
 

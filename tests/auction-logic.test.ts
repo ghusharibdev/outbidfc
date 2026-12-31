@@ -81,6 +81,64 @@ Maldini,CB,124,Icon,Icons,Italy,42`;
 });
 
 describe('Tournament simulator', () => {
+  it('rejects GK flex slot once goalkeeper is already drafted', () => {
+    const gk = getAllPools()[0].players.find((p) => p.posGroup === 'GK')!;
+    const filled = [
+      { slotIndex: 0, slotLabel: 'GK', card: gk, paid: 25, deal: 'FAIR' as const, stolen: false, lotNumber: 1 },
+    ];
+    expect(findOpenSlot(filled, '4-3-3', 'GK', true)).toBeNull();
+  });
+
+  it('parses optional 8th CSV column as imageUrl', () => {
+    const csv = `Name,Pos,OVR,Program,Club,Nation,Price,ImageUrl
+Mbappe,ST,123,TOTY,Real Madrid,France,47,https://example.com/mbappe.jpg
+Yashin,GK,123,Icon,Icons,USSR,36,
+Pedri,CM,120,UCL,Barcelona,Spain,31,not-a-url
+Maldini,CB,124,Icon,Icons,Italy,42,https://example.com/maldini.jpg`;
+    const result = parseCustomPlayers(csv);
+    expect(result.error).toBeUndefined();
+    expect(result.players[0].imageUrl).toBe('https://example.com/mbappe.jpg');
+    expect(result.players[1].imageUrl).toBeUndefined();
+    expect(result.players[2].imageUrl).toBeUndefined();
+  });
+
+  it('gives Double Value cards higher priority in simulated match scores', () => {
+    const sampleCard = getAllPools()[0].players[0];
+    const baseMgr = (id: string, name: string, dbl: boolean): ManagerState => ({
+      id,
+      name,
+      color: '#10b981',
+      isHost: false,
+      isBot: false,
+      ready: true,
+      connected: true,
+      budget: 100,
+      startingBudget: 200,
+      stealTokens: 1,
+      transferBanLots: 0,
+      totalSpent: 20,
+      passedLotNumber: null,
+      squad: [
+        { slotIndex: 0, slotLabel: 'GK', card: sampleCard, paid: 20, deal: 'FAIR', stolen: false, isDoubleValue: dbl, lotNumber: 1 },
+      ],
+    });
+    const res = simulateAuctionSummary('DBL123', [
+      baseMgr('a', 'Standard', false),
+      baseMgr('b', 'Boosted', true),
+    ]);
+    expect(res.standings.find((s) => s.managerId === 'b')!.points).toBeGreaterThanOrEqual(
+      res.standings.find((s) => s.managerId === 'a')!.points,
+    );
+  });
+
+  it('has portrait URLs across all curated pool cards', () => {
+    for (const pool of getAllPools()) {
+      for (const p of pool.players) {
+        expect(p.imageUrl, `Missing portrait for ${p.name}`).toMatch(/^https?:\/\//);
+      }
+    }
+  });
+
   it('produces deterministic champion and standings', () => {
     const sampleCard = getAllPools()[0].players[0];
     const managers: ManagerState[] = [

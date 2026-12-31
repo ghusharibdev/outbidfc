@@ -130,6 +130,7 @@ export interface AcquiredPlayer {
   paid: number;
   deal: DealRating;
   stolen: boolean;
+  isDoubleValue?: boolean;
   lotNumber: number;
 }
 
