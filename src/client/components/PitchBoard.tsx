@@ -56,7 +56,7 @@ export const PitchBoard: React.FC<{
             {manager.name}
           </span>
           {manager.isBot && (
-            <span style={{ fontSize: '0.64rem', color: '#94a3b8', fontFamily: 'var(--font-sans)', fontWeight: 700, letterSpacing: '0.04em' }}>
+            <span style={{ fontSize: '0.64rem', color: '#cbd5e1', fontFamily: 'var(--font-sans)', fontWeight: 700, letterSpacing: '0.04em' }}>
               AI
             </span>
           )}
@@ -84,9 +84,9 @@ export const PitchBoard: React.FC<{
           const picked = byIndex.get(slot.index);
           const fill = picked
             ? picked.deal === 'STEAL' || picked.deal === 'GREAT'
-              ? '#10b981'
+              ? '#34d399'
               : picked.deal === 'OVERPAY' || picked.deal === 'MASSIVE_OVERPAY'
-                ? '#f43f5e'
+                ? '#fb7185'
                 : '#38bdf8'
             : 'rgba(15,23,42,0.72)';
 
@@ -130,7 +130,7 @@ export const PitchBoard: React.FC<{
           display: 'flex',
           justifyContent: 'space-between',
           fontSize: '0.72rem',
-          color: '#94a3b8',
+          color: '#cbd5e1',
           marginTop: 6,
           fontFamily: 'var(--font-sans)',
           fontVariantNumeric: 'tabular-nums',

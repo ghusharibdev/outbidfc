@@ -532,7 +532,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-dim)' }}>Chaos Events</span>
-              <span className="tabular" style={{ color: room.config.chaos.enabled ? '#fcd34d' : '#94a3b8' }}>
+              <span className="tabular" style={{ color: room.config.chaos.enabled ? '#fcd34d' : '#cbd5e1' }}>
                 {room.config.chaos.enabled ? room.config.chaos.frequency.toUpperCase() : 'OFF'}
               </span>
             </div>
@@ -584,7 +584,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               </div>
               <div className="mobile-hud-item">
                 <span>Steals</span>
-                <strong style={{ color: me.stealTokens > 0 ? '#fda4af' : '#94a3b8' }}>
+                <strong style={{ color: me.stealTokens > 0 ? '#fda4af' : '#cbd5e1' }}>
                   {me.stealTokens}
                 </strong>
               </div>
