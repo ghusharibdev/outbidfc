@@ -688,8 +688,8 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg btn-block">Request Creator Pro Access</a>`;
 
   const setupCtaHtml = hasPaddleSetup
-    ? `<button type="button" class="btn btn-secondary btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
-    : `<a href="mailto:${escapeHtml(email)}?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-block">Book Custom Setup</a>`;
+    ? `<button type="button" class="btn btn-secondary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
+    : `<a href="mailto:${escapeHtml(email)}?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-lg btn-block">Book Custom Setup</a>`;
 
   const paddleScriptHtml = hasPaddlePro || hasPaddleSetup
     ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
@@ -737,59 +737,69 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       <div class="pricing-grid">
         <div class="surface-card pricing-card">
           <div class="pricing-tier">Community</div>
-          <div class="pricing-price">$0<span>/forever</span></div>
-          <p class="card-desc">Everything friends and leagues need to run epic FC Mobile &amp; FC 27 auctions.</p>
+          <div class="pricing-price">$0<span> / forever</span></div>
+          <p class="card-desc pricing-desc">Everything friends and leagues need to run live FC Mobile &amp; FC 27 auctions.</p>
           <ul class="pricing-list">
-            <li>✓ Unlimited live rooms (up to 8 managers)</li>
-            <li>✓ Both FC Mobile &amp; EA FC 27 modes</li>
-            <li>✓ Mystery Cards, Steals &amp; Chaos Events</li>
-            <li>✓ AI Bot Managers (0–3) for solo play</li>
-            <li>✓ Custom CSV/JSON pool importer</li>
-            <li>✓ OBS Clean Mode (subtle OutbidFC watermark)</li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Unlimited live rooms (up to 8 managers)</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Both FC Mobile &amp; EA FC 27 modes</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Mystery Cards, Steals &amp; Chaos Events</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>AI Bot Managers (0–3) for solo play</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom CSV/JSON pool importer</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>OBS Clean Mode (subtle watermark)</span></li>
           </ul>
-          <a href="/fc-mobile#create-room" class="btn btn-secondary btn-block">Play Free Now</a>
+          <div class="pricing-footer">
+            <a href="/fc-mobile#create-room" class="btn btn-secondary btn-lg btn-block">Play Free Now</a>
+            <p class="pricing-micro">No signup required · Free forever</p>
+          </div>
         </div>
 
         <div class="surface-card pricing-card pricing-card-pro">
-          <div class="pricing-badge">Most Popular for YouTubers</div>
+          <div class="pricing-badge">Most Popular</div>
           <div class="pricing-tier">Creator Pro</div>
-          <div class="pricing-price">$9<span>/month</span></div>
-          <p class="card-desc">Turn your auctions into a custom-branded broadcast show in minutes.</p>
+          <div class="pricing-price">$9<span> / month</span></div>
+          <p class="card-desc pricing-desc">Turn your auctions into a custom-branded broadcast show in minutes.</p>
           <ul class="pricing-list">
-            <li>✓ Everything in Community Free</li>
-            <li>✓ Remove OutbidFC watermark in OBS Mode</li>
-            <li>✓ Custom channel/league name &amp; brand accent</li>
-            <li>✓ Save unlimited custom pools &amp; rule presets</li>
-            <li>✓ High-res summary &amp; thumbnail card export</li>
-            <li>✓ Priority Thursday promo pack updates</li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Everything in Community Free</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Remove OutbidFC watermark in OBS Mode</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom channel name &amp; brand accent</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Save unlimited pools &amp; rule presets</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>High-res summary &amp; thumbnail export</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Priority Thursday promo pack updates</span></li>
           </ul>
-          ${proCtaHtml}
-          <p class="pricing-note">
-            Global checkout processed securely by <strong>Paddle</strong> (Merchant of Record — cards, Apple Pay, Google Pay &amp; PayPal). Cancel anytime · <a href="/refund" style="color:#38bdf8;">14-day refund policy</a>.
-          </p>
+          <div class="pricing-footer">
+            ${proCtaHtml}
+            <p class="pricing-micro">Cancel anytime · <a href="/refund">14-day refund policy</a></p>
+          </div>
         </div>
 
         <div class="surface-card pricing-card">
           <div class="pricing-tier">Custom Event Setup</div>
           <div class="pricing-price">$49<span> one-time</span></div>
-          <p class="card-desc">Bespoke tournament branding for big YouTube collaborations or Discord seasons.</p>
+          <p class="card-desc pricing-desc">Bespoke tournament branding for YouTube collaborations &amp; Discord seasons.</p>
           <ul class="pricing-list">
-            <li>✓ Custom theme &amp; tournament header</li>
-            <li>✓ Pre-loaded league roster &amp; ratings JSON</li>
-            <li>✓ Sponsor logo placement on OBS stage</li>
-            <li>✓ Dedicated setup walkthrough</li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom theme &amp; tournament header</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Pre-loaded league roster &amp; ratings JSON</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Sponsor logo placement on OBS stage</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span><span>Dedicated setup walkthrough</span></li>
           </ul>
-          ${setupCtaHtml}
+          <div class="pricing-footer">
+            ${setupCtaHtml}
+            <p class="pricing-micro">One-time fee · <a href="/refund">14-day refund policy</a></p>
+          </div>
         </div>
       </div>
+
+      <p class="pricing-trust-strip">
+        Global checkout processed securely by <strong>Paddle</strong> (Merchant of Record — Cards, Apple Pay, Google Pay &amp; PayPal).
+      </p>
 
       <div class="surface-card legal-box">
         <h3>Payment, Policies &amp; Fan-Project Notice</h3>
         <p>
-          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Need invoice or team billing assistance? Contact <a href="mailto:${escapeHtml(email)}" style="color:#38bdf8;">${escapeHtml(email)}</a>.
+          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Need invoice or team billing assistance? Contact <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>.
         </p>
         <p style="margin-top:10px;">
-          Read our <a href="/terms" style="color:#38bdf8;">Terms of Service</a> · <a href="/privacy" style="color:#38bdf8;">Privacy Policy</a> · <a href="/refund" style="color:#38bdf8;">Refund Policy</a>. OutbidFC sells live multiplayer auction software and broadcast overlay tooling.
+          Read our <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a> · <a href="/refund">Refund Policy</a>. OutbidFC sells live multiplayer auction software and broadcast overlay tooling.
         </p>
       </div>
     </div>

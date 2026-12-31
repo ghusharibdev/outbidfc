@@ -728,17 +728,32 @@ textarea:focus-visible {
 .inline-cta { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; text-align: center; gap: 10px 14px; color: var(--text-muted); font-size: 0.92rem; }
 
 /* Pricing */
-.pricing-card { display: flex; flex-direction: column; gap: 14px; position: relative; min-width: 0; overflow-wrap: break-word; }
+.pricing-grid {
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.pricing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px 24px 24px;
+  position: relative;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .pricing-card-pro {
-  padding-top: 26px;
-  border-color: rgba(16, 185, 129, 0.55);
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, var(--surface) 45%);
+  border-color: rgba(52, 211, 153, 0.58);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, var(--surface) 45%);
   box-shadow: 0 24px 60px -30px rgba(16, 185, 129, 0.45);
 }
+
 .article-section a,
 .article-lead a,
 .legal-box a,
-.pricing-note a {
+.pricing-note a,
+.pricing-micro a {
   color: #7dd3fc;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -748,20 +763,129 @@ textarea:focus-visible {
 .article-section a:hover,
 .article-lead a:hover,
 .legal-box a:hover,
-.pricing-note a:hover {
+.pricing-note a:hover,
+.pricing-micro a:hover {
   color: #bae6fd;
 }
 
-.pricing-badge { position: absolute; top: -12px; left: 20px; background: #34d399; color: #02130c; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-.pricing-tier { font-size: 0.86rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.pricing-price { font-family: var(--font-num); font-size: 3.1rem; font-weight: 800; line-height: 1; }
-.pricing-price span { font-family: var(--font-sans); font-size: 0.95rem; color: var(--text-muted); font-weight: 500; }
-.pricing-list { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; font-size: 0.9rem; color: #cbd5e1; flex: 1; }
-.pricing-list li { padding-left: 18px; text-indent: -15px; line-height: 1.45; }
-.pricing-note { margin: 0; font-size: 0.76rem; color: var(--text-dim); line-height: 1.5; }
-.legal-box { margin-top: 24px; min-width: 0; overflow-wrap: break-word; }
+.pricing-badge {
+  position: absolute;
+  top: -13px;
+  left: 24px;
+  background: #34d399;
+  color: #02130c;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+}
+
+.pricing-tier {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.pricing-price {
+  font-family: var(--font-num);
+  font-size: 3.2rem;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.pricing-price span {
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.pricing-desc {
+  min-height: 42px;
+  line-height: 1.45;
+}
+
+.pricing-list {
+  list-style: none;
+  padding: 14px 0 6px;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.pricing-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.4;
+  padding-left: 0;
+  text-indent: 0;
+}
+
+.check-icon {
+  color: #34d399;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.pricing-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pricing-footer .btn {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pricing-micro {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  line-height: 1.4;
+  min-height: 18px;
+}
+
+.pricing-trust-strip {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.pricing-note { margin: 0; font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; }
+.legal-box { margin-top: 20px; min-width: 0; overflow-wrap: break-word; }
 .legal-box h3 { font-size: 1rem; margin-bottom: 6px; }
-.legal-box p { margin: 0; font-size: 0.88rem; color: var(--text-muted); }
+.legal-box p { margin: 0; font-size: 0.88rem; color: var(--text-muted); line-height: 1.55; }
+
+@media (max-width: 960px) {
+  .pricing-desc { min-height: 0; }
+}
 
 /* Footer */
 .site-footer { border-top: 1px solid var(--border); padding: 46px 0 26px; background: #05070b; }
