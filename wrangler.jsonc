@@ -36,6 +36,11 @@
   },
   "vars": {
     "SITE_NAME": "OutbidFC",
-    "PRO_CHECKOUT_URL": ""
+    "SUPPORT_EMAIL": "ghusharibnajam@gmail.com",
+    "PRO_CHECKOUT_URL": "",
+    "PADDLE_ENV": "production",
+    "PADDLE_CLIENT_TOKEN": "live_cead093fccfd0116f50137e4064",
+    "PADDLE_PRO_PRICE_ID": "pri_01mb67hzw0fmwf3p0fc5nswrz8",
+    "PADDLE_SETUP_PRICE_ID": "pri_01mb67kc66xrz33r4hz7qp71m3"
   }
 }

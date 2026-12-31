@@ -6,11 +6,16 @@ import {
   renderHomePage,
   renderModePage,
   renderNotFoundPage,
+  renderPrivacyPage,
   renderProPage,
+  renderProSuccessPage,
+  renderRefundPage,
   renderRobotsTxt,
   renderRoomPage,
   renderSitemapXml,
+  renderTermsPage,
 } from './pages';
+import { verifyPaddleSignature } from './paddle-webhook';
 import { parseCustomPlayers } from '../shared/config';
 import type { ClientCreateRoomPayload, GameMode, PlayerCard } from '../shared/types';
 
@@ -66,7 +71,73 @@ app.get('/blog/:slug', (c) => {
 
 app.get('/pro', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderProPage(origin, c.env.PRO_CHECKOUT_URL ?? ''));
+  return c.html(
+    renderProPage(origin, {
+      checkoutUrl: c.env.PRO_CHECKOUT_URL ?? '',
+      paddleEnv: c.env.PADDLE_ENV ?? 'production',
+      paddleClientToken: c.env.PADDLE_CLIENT_TOKEN ?? '',
+      paddleProPriceId: c.env.PADDLE_PRO_PRICE_ID ?? '',
+      paddleSetupPriceId: c.env.PADDLE_SETUP_PRICE_ID ?? '',
+      supportEmail: c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com',
+    }),
+  );
+});
+
+app.get('/pro/success', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.html(renderProSuccessPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+});
+
+app.get('/terms', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.html(renderTermsPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+});
+
+app.get('/privacy', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.html(renderPrivacyPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+});
+
+app.get('/refund', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.html(renderRefundPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+});
+
+// Signed Paddle Billing v2 Webhook Endpoint (set PADDLE_WEBHOOK_SECRET via Wrangler secret)
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+app.post('/api/webhooks/paddle', async (c) => {
+  const secret = (c.env as unknown as Record<string, string | undefined>).PADDLE_WEBHOOK_SECRET;
+  if (!secret) {
+    return c.json({ error: 'Webhook secret not configured' }, 503);
+  }
+  const contentLength = Number(c.req.header('content-length') ?? '0');
+  if (contentLength > MAX_WEBHOOK_BYTES) {
+    return c.json({ error: 'Payload too large' }, 413);
+  }
+  const rawBody = await c.req.text();
+  if (rawBody.length > MAX_WEBHOOK_BYTES) {
+    return c.json({ error: 'Payload too large' }, 413);
+  }
+  const sigHeader = c.req.header('paddle-signature');
+  const check = await verifyPaddleSignature(rawBody, sigHeader, secret);
+  if (!check.valid) {
+    console.warn(JSON.stringify({ event: 'paddle_webhook_rejected', reason: check.reason }));
+    return c.json({ error: 'Invalid signature' }, 400);
+  }
+  try {
+    const payload = JSON.parse(rawBody) as { event_type?: string; event_id?: string; data?: { id?: string } };
+    console.log(
+      JSON.stringify({
+        event: 'paddle_webhook_verified',
+        eventType: payload.event_type ?? 'unknown',
+        eventId: payload.event_id ?? null,
+        resourceId: payload.data?.id ?? null,
+      }),
+    );
+    return c.json({ received: true, eventType: payload.event_type ?? 'unknown' });
+  } catch {
+    return c.json({ error: 'Malformed JSON body' }, 400);
+  }
 });
 
 app.get('/sitemap.xml', (c) => {

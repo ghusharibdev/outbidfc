@@ -109,7 +109,13 @@ export function renderPageShell(opts: SeoShellOptions): string {
     </div>
     <div class="container footer-bottom">
       <span>© ${new Date().getUTCFullYear()} OutbidFC</span>
-      <a href="/sitemap.xml">Sitemap</a>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="mailto:ghusharibnajam@gmail.com">Contact</a>
+        <a href="/terms">Terms</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/refund">Refunds</a>
+        <a href="/sitemap.xml">Sitemap</a>
+      </div>
     </div>
   </footer>`;
 

@@ -612,11 +612,59 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
   });
 }
 
-export function renderProPage(origin: string, checkoutUrl: string): string {
-  const hasCheckout = checkoutUrl.trim().startsWith('http');
-  const ctaHtml = hasCheckout
-    ? `<a href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Upgrade to Creator Pro</a>`
-    : `<a href="mailto:hello@outbidfc.com?subject=OutbidFC%20Creator%20Pro%20Early%20Access" class="btn btn-primary btn-lg">Request Creator Pro Access</a>`;
+export interface ProPageOptions {
+  checkoutUrl: string;
+  paddleEnv?: string;
+  paddleClientToken?: string;
+  paddleProPriceId?: string;
+  paddleSetupPriceId?: string;
+  supportEmail?: string;
+}
+
+export function renderProPage(origin: string, opts: ProPageOptions): string {
+  const email = (opts.supportEmail || 'ghusharibnajam@gmail.com').trim();
+  const hasPaddlePro = Boolean(opts.paddleClientToken?.trim() && opts.paddleProPriceId?.trim());
+  const hasPaddleSetup = Boolean(opts.paddleClientToken?.trim() && opts.paddleSetupPriceId?.trim());
+  const hasCheckout = opts.checkoutUrl.trim().startsWith('http');
+
+  const proCtaHtml = hasPaddlePro
+    ? `<button type="button" class="btn btn-primary btn-lg" data-paddle-price="${escapeHtml(opts.paddleProPriceId!.trim())}">Upgrade to Creator Pro — $9/mo</button>`
+    : hasCheckout
+      ? `<a href="${escapeHtml(opts.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Upgrade to Creator Pro</a>`
+      : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg">Request Creator Pro Access</a>`;
+
+  const setupCtaHtml = hasPaddleSetup
+    ? `<button type="button" class="btn btn-secondary btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
+    : `<a href="mailto:${escapeHtml(email)}?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-block">Book Custom Setup</a>`;
+
+  const paddleScriptHtml = hasPaddlePro || hasPaddleSetup
+    ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+  <script>
+    (function () {
+      if (!window.Paddle) return;
+      ${opts.paddleEnv === 'sandbox' ? "window.Paddle.Environment.set('sandbox');" : ''}
+      window.Paddle.Initialize({
+        token: ${JSON.stringify(opts.paddleClientToken!.trim())},
+        checkout: {
+          settings: {
+            displayMode: 'overlay',
+            theme: 'dark',
+            successUrl: ${JSON.stringify(`${origin}/pro/success`)}
+          }
+        }
+      });
+      document.querySelectorAll('[data-paddle-price]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var priceId = btn.getAttribute('data-paddle-price');
+          if (!priceId) return;
+          window.Paddle.Checkout.open({
+            items: [{ priceId: priceId, quantity: 1 }]
+          });
+        });
+      });
+    })();
+  </script>`
+    : '';
 
   const content = `
   <main class="section">
@@ -639,7 +687,7 @@ export function renderProPage(origin: string, checkoutUrl: string): string {
           <p class="card-desc">Everything friends and leagues need to run epic FC Mobile &amp; FC 27 auctions.</p>
           <ul class="pricing-list">
             <li>✓ Unlimited live rooms (up to 8 managers)</li>
-            <li>✓ Both /fc-mobile &amp; /fc-27 modes</li>
+            <li>✓ Both FC Mobile &amp; EA FC 27 modes</li>
             <li>✓ Mystery Cards, Steals &amp; Chaos Events</li>
             <li>✓ AI Bot Managers (0–3) for solo play</li>
             <li>✓ Custom CSV/JSON pool importer</li>
@@ -661,9 +709,9 @@ export function renderProPage(origin: string, checkoutUrl: string): string {
             <li>✓ High-res summary &amp; thumbnail card export</li>
             <li>✓ Priority Thursday promo pack updates</li>
           </ul>
-          ${ctaHtml}
+          ${proCtaHtml}
           <p class="pricing-note">
-            International cards &amp; PayPal via <strong>Paddle</strong> (Merchant of Record — Pakistan supported via Payoneer or SWIFT wire). Local JazzCash, Easypaisa, Raast &amp; Pakistani cards via <strong>Safepay / PayFast</strong>.
+            Global checkout processed securely by <strong>Paddle</strong> (Merchant of Record — cards, Apple Pay, Google Pay &amp; PayPal). Cancel anytime · <a href="/refund" style="color:#38bdf8;">14-day refund policy</a>.
           </p>
         </div>
 
@@ -677,26 +725,195 @@ export function renderProPage(origin: string, checkoutUrl: string): string {
             <li>✓ Sponsor logo placement on OBS stage</li>
             <li>✓ Dedicated setup walkthrough</li>
           </ul>
-          <a href="mailto:hello@outbidfc.com?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-block">Book Custom Setup</a>
+          ${setupCtaHtml}
         </div>
       </div>
 
       <div class="surface-card legal-box">
-        <h3>Payment &amp; Fan-Project Notice</h3>
+        <h3>Payment, Policies &amp; Fan-Project Notice</h3>
         <p>
-          OutbidFC sells original auction software, real-time room infrastructure, and broadcast overlay tooling—not EA Sports copyrighted assets, virtual coins, or game items.
+          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Local Pakistan bank/wallet setups (JazzCash, Easypaisa, Raast) are available on request via <a href="mailto:${escapeHtml(email)}" style="color:#38bdf8;">${escapeHtml(email)}</a>.
         </p>
+        <p style="margin-top:10px;">
+          Read our <a href="/terms" style="color:#38bdf8;">Terms of Service</a> · <a href="/privacy" style="color:#38bdf8;">Privacy Policy</a> · <a href="/refund" style="color:#38bdf8;">Refund Policy</a>. OutbidFC sells original auction software and broadcast overlay tooling—not EA Sports copyrighted assets, virtual coins, or game items.
+        </p>
+      </div>
+    </div>
+  </main>
+  ${paddleScriptHtml}`;
+
+  return renderPageShell({
+    title: 'Creator Pro & Custom OBS Auction Branding | OutbidFC',
+    description:
+      'OutbidFC is free for players forever. Upgrade to Creator Pro ($9/mo) for watermark-free OBS overlays, custom channel branding, and bespoke league auction setups.',
+    canonicalUrl: `${origin}/pro`,
+    origin,
+    activeNav: 'pro',
+    content,
+  });
+}
+
+export function renderProSuccessPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+  const content = `
+  <main class="section">
+    <div class="container narrow" style="text-align:center; padding: 60px 20px;">
+      <span class="pill pill-emerald" style="margin-bottom: 14px;">Payment Confirmed</span>
+      <h1 class="page-h1">Welcome to OutbidFC Creator Pro!</h1>
+      <p class="hero-subtitle mx-auto">
+        Your order was processed securely by Paddle. Check your email for your receipt and invoice. Need custom OBS branding setup right away? Email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a>.
+      </p>
+      <div class="cta-row" style="justify-content:center;">
+        <a href="/fc-mobile" class="btn btn-primary btn-lg">Launch FC Mobile Room</a>
+        <a href="/fc-27" class="btn btn-secondary btn-lg">Launch EA FC 27 Room</a>
       </div>
     </div>
   </main>`;
 
   return renderPageShell({
-    title: 'Creator Pro & Custom OBS Auction Branding | OutbidFC',
-    description:
-      'OutbidFC is free for players forever. Upgrade to Creator Pro for watermark-free OBS overlays, custom channel branding, and bespoke league auction setups.',
-    canonicalUrl: `${origin}/pro`,
+    title: 'Order Confirmed | OutbidFC Creator Pro',
+    description: 'Thank you for upgrading to OutbidFC Creator Pro.',
+    canonicalUrl: `${origin}/pro/success`,
     origin,
-    activeNav: 'pro',
+    noIndex: true,
+    content,
+  });
+}
+
+export function renderTermsPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+  const updated = 'December 31, 2026';
+  const content = `
+  <main class="section">
+    <div class="container narrow">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <span>Terms of Service</span>
+      </nav>
+      <article class="article-shell">
+        <h1 class="article-title">Terms of Service</h1>
+        <p class="article-lead">Last updated: ${updated}. These terms govern your use of OutbidFC (<a href="${escapeHtml(origin)}" style="color:#38bdf8;">${escapeHtml(origin)}</a>).</p>
+
+        <section class="article-section">
+          <h2>1. Service Description</h2>
+          <p>OutbidFC provides browser-based real-time multiplayer football auction simulation software, tactical pitch boards, custom pool import tools, and broadcast overlay tooling for creators, leagues, and friends. OutbidFC is not a gambling site, wagering service, or virtual currency marketplace.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>2. Orders, Billing &amp; Merchant of Record</h2>
+          <p>Paid plans — <strong>Creator Pro ($9/month)</strong> and <strong>Custom Event Setup ($49 one-time)</strong> — are billed through <strong>Paddle.com</strong>, our authorized Merchant of Record. Paddle handles invoicing, applicable taxes/VAT, payment security, and refund processing. Subscriptions renew monthly unless cancelled prior to the next billing date.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>3. Acceptable Use</h2>
+          <ul>
+            <li>You may not abuse, flood, or attempt to disrupt live WebSocket rooms or API endpoints.</li>
+            <li>You are responsible for ensuring any custom CSV/JSON pool data or logos you upload comply with applicable rights.</li>
+            <li>We may suspend rooms or accounts engaged in unlawful activity, spam, or platform abuse.</li>
+          </ul>
+        </section>
+
+        <section class="article-section">
+          <h2>4. Unofficial Fan-Project Disclaimer</h2>
+          <p>OutbidFC is an independent software product and is not affiliated with, endorsed by, or sponsored by Electronic Arts Inc. We sell software tools and overlay infrastructure only.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>5. Contact</h2>
+          <p>Questions about these Terms or your subscription? Contact us at <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'Terms of Service | OutbidFC',
+    description: 'Terms of Service for OutbidFC live auction software, Creator Pro subscriptions, and Paddle billing.',
+    canonicalUrl: `${origin}/terms`,
+    origin,
+    content,
+  });
+}
+
+export function renderPrivacyPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+  const updated = 'December 31, 2026';
+  const content = `
+  <main class="section">
+    <div class="container narrow">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <span>Privacy Policy</span>
+      </nav>
+      <article class="article-shell">
+        <h1 class="article-title">Privacy Policy</h1>
+        <p class="article-lead">Last updated: ${updated}. OutbidFC collects only the minimal data required to operate live auction rooms and process optional paid orders.</p>
+
+        <section class="article-section">
+          <h2>1. Room &amp; Gameplay Data</h2>
+          <p>Standard multiplayer play requires no account registration. Nicknames, room codes, bids, and squad selections are stored temporarily in Cloudflare Durable Objects solely to synchronize live games. Browser <code>localStorage</code> stores a random reconnect token for your active room.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>2. Payment Data</h2>
+          <p>All payments for Creator Pro and Custom Event Setup are processed directly by <strong>Paddle.com</strong> (Merchant of Record). OutbidFC does <strong>not</strong> see, store, or process credit card numbers or banking credentials. Paddle shares only basic order confirmation details (email, product, subscription status) necessary to fulfill your purchase.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>3. Hosting, Security &amp; Logs</h2>
+          <p>OutbidFC runs on Cloudflare Workers edge infrastructure, which may log anonymized operational metrics (request status, latency, error diagnostics) to keep the service reliable and secure.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>4. Your Rights &amp; Contact</h2>
+          <p>You may request deletion of any support correspondence or customer order records we hold by emailing <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a>.</p>
+        </section>
+      </article>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'Privacy Policy | OutbidFC',
+    description: 'Privacy Policy explaining how OutbidFC handles ephemeral auction room data, local storage, and Paddle billing privacy.',
+    canonicalUrl: `${origin}/privacy`,
+    origin,
+    content,
+  });
+}
+
+export function renderRefundPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+  const updated = 'December 31, 2026';
+  const content = `
+  <main class="section">
+    <div class="container narrow">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <span>Refund Policy</span>
+      </nav>
+      <article class="article-shell">
+        <h1 class="article-title">Refund &amp; Cancellation Policy</h1>
+        <p class="article-lead">Last updated: ${updated}. All paid purchases on OutbidFC are backed by a clear 14-day refund policy processed through Paddle.</p>
+
+        <section class="article-section">
+          <h2>1. Creator Pro Monthly Subscriptions ($9/month)</h2>
+          <ul>
+            <li><strong>14-Day Refund Window:</strong> If you are not satisfied with Creator Pro, request a full refund within <strong>14 days</strong> of your initial charge or renewal date—no hassle.</li>
+            <li><strong>Cancel Anytime:</strong> You can cancel your subscription at any time via the link in your Paddle receipt email or by contacting us. Your access continues until the end of the current paid period with no future charges.</li>
+          </ul>
+        </section>
+
+        <section class="article-section">
+          <h2>2. Custom Event Setup ($49 one-time)</h2>
+          <p>If we have not yet delivered your custom overlay setup or roster import, you may request a full refund within <strong>14 days</strong> of purchase. Once delivered and accepted, partial or goodwill refunds are reviewed case by case.</p>
+        </section>
+
+        <section class="article-section">
+          <h2>3. How to Request a Refund</h2>
+          <p>Reply directly to your Paddle receipt email, visit Paddle buyer support, or email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a> with your order ID and email address. Approved refunds are issued back to your original payment method by Paddle.com (typically 3–10 business days depending on your bank).</p>
+        </section>
+      </article>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'Refund & Cancellation Policy | OutbidFC',
+    description: 'Clear 14-day refund and cancellation policy for OutbidFC Creator Pro subscriptions and Custom Event Setups.',
+    canonicalUrl: `${origin}/refund`,
+    origin,
     content,
   });
 }
@@ -709,6 +926,9 @@ export function renderSitemapXml(origin: string): string {
     { loc: `${origin}/fc-27`, priority: '0.95', freq: 'weekly' },
     { loc: `${origin}/blog`, priority: '0.85', freq: 'weekly' },
     { loc: `${origin}/pro`, priority: '0.75', freq: 'monthly' },
+    { loc: `${origin}/terms`, priority: '0.4', freq: 'yearly' },
+    { loc: `${origin}/privacy`, priority: '0.4', freq: 'yearly' },
+    { loc: `${origin}/refund`, priority: '0.4', freq: 'yearly' },
     ...BLOG_POSTS.map((p) => ({
       loc: `${origin}/blog/${p.slug}`,
       priority: '0.8',

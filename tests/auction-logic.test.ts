@@ -7,6 +7,7 @@ import {
   getSlotsForFormation,
 } from '../src/shared/formations';
 import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
+import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import type { ManagerState } from '../src/shared/types';
 
 describe('OutbidFC player pools', () => {
@@ -184,5 +185,47 @@ Maldini,CB,124,Icon,Icons,Italy,42,https://example.com/maldini.jpg`;
     expect(a.championId).toBe(b.championId);
     expect(a.bestBargain?.managerName).toBe('Ali');
     expect(a.biggestOverpay?.managerName).toBe('ScoutBot');
+  });
+});
+
+describe('Paddle webhook signature verification', () => {
+  const secret = 'pdl_ntfset_test_secret_key';
+  const body = JSON.stringify({ event_type: 'transaction.completed', data: { id: 'txn_123' } });
+
+  async function sign(ts: number, raw: string, key: string): Promise<string> {
+    const enc = new TextEncoder();
+    const cryptoKey = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(key),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    );
+    const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(`${ts}:${raw}`));
+    const hex = [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `ts=${ts};h1=${hex}`;
+  }
+
+  it('accepts valid recent signatures', async () => {
+    const now = 1798726000;
+    const header = await sign(now, body, secret);
+    const res = await verifyPaddleSignature(body, header, secret, now + 10);
+    expect(res.valid).toBe(true);
+  });
+
+  it('rejects tampered payloads', async () => {
+    const now = 1798726000;
+    const header = await sign(now, body, secret);
+    const res = await verifyPaddleSignature(body.replace('txn_123', 'txn_999'), header, secret, now);
+    expect(res.valid).toBe(false);
+    expect(res.reason).toBe('signature_mismatch');
+  });
+
+  it('rejects stale timestamps outside replay window', async () => {
+    const now = 1798726000;
+    const header = await sign(now - 600, body, secret);
+    const res = await verifyPaddleSignature(body, header, secret, now);
+    expect(res.valid).toBe(false);
+    expect(res.reason).toBe('timestamp_out_of_range');
   });
 });
