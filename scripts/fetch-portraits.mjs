@@ -168,8 +168,7 @@ async function fetchFromWikipedia(playerName) {
   );
   const thumb = data?.thumbnail?.source;
   if (typeof thumb === 'string' && /^https?:\/\//i.test(thumb)) {
-    // Request slightly higher-res thumbnail when standard Wikimedia URL
-    return thumb.replace(/\/\d+px-/, '/420px-');
+    return thumb;
   }
   return null;
 }

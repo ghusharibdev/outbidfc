@@ -40,9 +40,17 @@ function renderFaqList(faqs: Array<{ q: string; a: string }>): string {
 
 function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: string): string {
   const shortClub = p.club === 'Icons' ? 'ICON' : p.club.slice(0, 9).toUpperCase();
+  const fallbackInitials = escapeHtml(
+    p.name
+      .split(/\s+/)
+      .map((w) => w[0] ?? '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase(),
+  );
   const imgHtml = p.imageUrl
-    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait" loading="eager" referrerpolicy="no-referrer" />`
-    : `<div class="fc-shield-fallback">${escapeHtml(p.name.slice(0, 2).toUpperCase())}</div>`;
+    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="fc-shield-fallback" style="display:none">${fallbackInitials}</div>`
+    : `<div class="fc-shield-fallback">${fallbackInitials}</div>`;
   return `
   <div class="${extraClass}">
     <div class="fc-shield fc-shield-${escapeHtml(p.rarity)}">
