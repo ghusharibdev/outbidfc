@@ -23,7 +23,7 @@ export interface SeoShellOptions {
 }
 
 export function renderPageShell(opts: SeoShellOptions): string {
-  const ogImage = `${opts.origin}/og-card.svg`;
+  const ogImage = `${opts.origin}/og-card.png`;
   const robots = opts.noIndex ? 'noindex, nofollow' : 'index, follow';
   const ldTags = (opts.jsonLd ?? [])
     .map(
@@ -130,12 +130,18 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <meta name="robots" content="${robots}" />
   <link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="OutbidFC" />
   <meta property="og:title" content="${escapeHtml(opts.title)}" />
   <meta property="og:description" content="${escapeHtml(opts.description)}" />
   <meta property="og:url" content="${escapeHtml(opts.canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="OutbidFC — Live FC Mobile &amp; EA FC 27 Player Auction Simulator" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(opts.title)}" />
   <meta name="twitter:description" content="${escapeHtml(opts.description)}" />

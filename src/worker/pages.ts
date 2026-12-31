@@ -283,14 +283,28 @@ export function renderHomePage(origin: string): string {
   </main>`;
 
   return renderPageShell({
-    title: 'OutbidFC — Live FC Mobile & EA FC 27 Player Auction Simulator',
+    title: 'OutbidFC — FC Mobile & EA FC 27 Live Player Auction Simulator',
     description:
-      'Free live multiplayer football player auction website for FC Mobile Season 27 and EA FC 27. Mystery cards, steal tokens, toggleable chaos events, custom CSV pools & OBS mode.',
+      'Free live multiplayer player auctions for FC Mobile Season 27 & EA FC 27. Real cards, mystery reveals, steals, chaos events, custom pools & OBS mode.',
     canonicalUrl: `${origin}/`,
     origin,
     activeNav: 'home',
     scripts: ['/assets/lobby.js'],
     jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'OutbidFC',
+        alternateName: 'Outbid FC',
+        url: `${origin}/`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: 'OutbidFC',
+        url: `${origin}/`,
+        logo: `${origin}/apple-touch-icon.png`,
+      },
       {
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
@@ -415,8 +429,8 @@ export function renderModePage(origin: string, mode: GameMode): string {
       ? 'FC Mobile Auction Simulator (Season 27) — Live Multiplayer | OutbidFC'
       : 'EA FC 27 Player Auction Game — Live Multiplayer Bidding | OutbidFC',
     description: isMobile
-      ? 'Host live FC Mobile Season 27 player auctions with high-OVR 108–124 promo cards, Icons, mystery reveals, steal tokens, chaos events, and custom CSV pool import.'
-      : 'Play free EA FC 27 multiplayer player auctions with World Cup, UCL & Icons pools. Includes mystery cards, steal tokens, transfer bans, and OBS mode.',
+      ? 'Host live FC Mobile Season 27 player auctions with 108–124 OVR promo cards, Icons, mystery reveals, steal tokens, chaos events & custom CSV pool import.'
+      : 'Play free EA FC 27 multiplayer player auctions with Official Stars, UCL Live & Icons pools. Real FC cards, mystery reveals, steals, chaos events & OBS mode.',
     canonicalUrl: `${origin}${path}`,
     origin,
     activeNav: mode,
@@ -999,5 +1013,34 @@ Disallow: /room/
 Disallow: /api/
 
 Sitemap: ${origin}/sitemap.xml
+`;
+}
+
+export function renderLlmsTxt(origin: string): string {
+  const guideLines = BLOG_POSTS.map(
+    (p) => `- [${p.title}](${origin}/blog/${p.slug}): ${p.description}`,
+  ).join('\n');
+
+  return `# OutbidFC
+
+> Free real-time multiplayer football player auction simulator for FC Mobile Season 27 and EA FC 27.
+
+OutbidFC lets friends, Discord leagues, and content creators host live timed player auctions with zero signup required. Features include real EA FC player ratings and cutouts, 4-3-3/4-4-2/4-2-3-1/3-5-2 pitch boards, mystery position reveals, steal tokens (+15% hijack window), unsold price cuts, toggleable chaos events (Transfer Ban, Budget Cut, Sponsor Cash, Luxury Tax, Double Value, Flash Blitz), AI Bot Managers (0–3), custom CSV/JSON pool import, automated tournament simulation, and OBS Clean Mode.
+
+## Core Pages
+- [OutbidFC Home](${origin}/): Create or join a live multiplayer auction room.
+- [FC Mobile Auction Arena](${origin}/fc-mobile): Season 27 high-OVR promo pools (108–124 OVR), Icons, and Rising Stars.
+- [EA FC 27 Auction Arena](${origin}/fc-27): Official Stars (86–91 OVR), UCL Live, Icons, and one-click Chaos Arena Preset.
+- [Strategy Guides & Blog](${origin}/blog): Hosting playbooks, rules, weekly drop schedules, and OBS guides.
+- [Creator Pro](${origin}/pro): Optional creator branding and custom tournament setup.
+
+## Guides
+${guideLines}
+
+## Contact & Policies
+- Support: support@outbidfc.app
+- [Terms of Service](${origin}/terms)
+- [Privacy Policy](${origin}/privacy)
+- [Refund Policy](${origin}/refund)
 `;
 }

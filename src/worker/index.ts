@@ -4,6 +4,7 @@ import {
   renderBlogIndexPage,
   renderBlogPostPage,
   renderHomePage,
+  renderLlmsTxt,
   renderModePage,
   renderNotFoundPage,
   renderPrivacyPage,
@@ -34,6 +35,18 @@ function generateRoomCode(): string {
 }
 
 const app = new Hono<{ Bindings: Env }>();
+
+// Canonical 301 redirects (apex HTTPS only)
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (
+    url.hostname === 'www.outbidfc.app' ||
+    (url.hostname === 'outbidfc.app' && url.protocol === 'http:')
+  ) {
+    return c.redirect(`https://outbidfc.app${url.pathname}${url.search}`, 301);
+  }
+  await next();
+});
 
 // SEO & SSR Pages
 app.get('/', (c) => {
@@ -151,6 +164,14 @@ app.get('/sitemap.xml', (c) => {
 app.get('/robots.txt', (c) => {
   const origin = new URL(c.req.url).origin;
   return c.text(renderRobotsTxt(origin), 200, {
+    'Cache-Control': 'public, max-age=3600',
+  });
+});
+
+app.get('/llms.txt', (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.text(renderLlmsTxt(origin), 200, {
+    'Content-Type': 'text/plain; charset=utf-8',
     'Cache-Control': 'public, max-age=3600',
   });
 });

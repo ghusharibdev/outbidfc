@@ -12,6 +12,7 @@ import {
   renderBlogIndexPage,
   renderBlogPostPage,
   renderHomePage,
+  renderLlmsTxt,
   renderModePage,
   renderPrivacyPage,
   renderProPage,
@@ -289,5 +290,22 @@ describe('Public privacy, clean cards & real EA FC ratings', () => {
       expect(html).not.toMatch(/localStorage/i);
       expect(html).not.toMatch(/JazzCash|Easypaisa|Raast/i);
     }
+  });
+
+  it('exposes PNG og:image, WebSite/Organization schema, updated /fc-27 meta, and llms.txt', () => {
+    const origin = 'https://outbidfc.app';
+    const home = renderHomePage(origin);
+    const fc27 = renderModePage(origin, 'fc-27');
+    const llms = renderLlmsTxt(origin);
+    expect(home).toContain('https://outbidfc.app/og-card.png');
+    expect(home).toContain('"@type":"WebSite"');
+    expect(home).toContain('"@type":"Organization"');
+    expect(home).toContain('favicon-48.png');
+    expect(home).toContain('apple-touch-icon.png');
+    expect(fc27).not.toMatch(/World Cup, UCL/i);
+    expect(fc27).toContain('Official Stars, UCL Live');
+    expect(llms).toContain(`${origin}/fc-mobile`);
+    expect(llms).toContain(`${origin}/fc-27`);
+    expect(llms).toContain(`${origin}/blog`);
   });
 });
