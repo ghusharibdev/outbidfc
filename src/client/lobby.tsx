@@ -4,7 +4,7 @@ import './styles.css';
 import {
   CHAOS_EVENT_LABELS,
   DEFAULT_CHAOS_CONFIG,
-  createPaZjorPreset,
+  createChaosPreset,
   parseCustomPlayers,
 } from '../shared/config';
 import { FORMATION_LIST } from '../shared/formations';
@@ -94,8 +94,8 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
     }
   };
 
-  const applyPazjorPreset = () => {
-    const preset = createPaZjorPreset(mode);
+  const applyChaosPreset = () => {
+    const preset = createChaosPreset(mode);
     if (preset.poolId) setPoolId(preset.poolId);
     if (preset.startingBudget) setBudget(preset.startingBudget);
     if (preset.bidTimerSec) setTimerSec(preset.bidTimerSec);
@@ -248,8 +248,8 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
           </button>
         </div>
 
-        <button type="button" className="btn btn-amber btn-sm" onClick={applyPazjorPreset}>
-          ⚡ Pazjor Chaos Preset
+        <button type="button" className="btn btn-amber btn-sm" onClick={applyChaosPreset}>
+          ⚡ Chaos Arena Preset
         </button>
       </div>
 

@@ -97,7 +97,7 @@ export const DEFAULT_ROOM_CONFIG: RoomConfig = {
   chaos: DEFAULT_CHAOS_CONFIG,
 };
 
-export function createPaZjorPreset(mode: 'fc-mobile' | 'fc-27'): Partial<RoomConfig> {
+export function createChaosPreset(mode: 'fc-mobile' | 'fc-27'): Partial<RoomConfig> {
   if (mode === 'fc-mobile') {
     return {
       mode: 'fc-mobile',
@@ -255,6 +255,10 @@ export function parseCustomPlayers(raw: string): {
           program: String(row.program ?? 'Custom Pool').trim().slice(0, 28),
           rarity,
           baseValue,
+          imageUrl:
+            typeof row.imageUrl === 'string' && /^https?:\/\//i.test(row.imageUrl.trim())
+              ? row.imageUrl.trim()
+              : undefined,
           stats: inferStats(ovr, posGroup),
         });
       }
@@ -289,6 +293,8 @@ export function parseCustomPlayers(raw: string): {
     const club = (cols[4] || 'Custom XI').slice(0, 28);
     const nation = (cols[5] || 'World').slice(0, 24);
     const baseValue = Math.max(4, Math.min(180, Math.round(Number(cols[6]) || 28)));
+    const rawImg = (cols[7] || '').trim();
+    const imageUrl = /^https?:\/\//i.test(rawImg) ? rawImg : undefined;
     const rarity = sanitizeRarity(program, ovr);
     players.push({
       id: `csv-${i + 1}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
@@ -301,6 +307,7 @@ export function parseCustomPlayers(raw: string): {
       program,
       rarity,
       baseValue,
+      imageUrl,
       stats: inferStats(ovr, posGroup),
     });
   }

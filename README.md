@@ -3,7 +3,7 @@
 **OutbidFC** is a real-time multiplayer football player auction platform built on **Cloudflare Workers + SQLite Durable Objects + Hono SSR + React 19 + Tailwind CSS v4**.
 
 - **`/fc-mobile`** — FC Mobile Season 27 high-OVR promo pools (108–124 OVR), Icons, Rising Stars & Thursday 06:00 AM PKT weekly sync.
-- **`/fc-27`** — EA FC 27 World Cup, UCL & Icons pools with one-click **Pazjor Chaos Preset**.
+- **`/fc-27`** — EA FC 27 World Cup, UCL & Icons pools with one-click **Chaos Arena Preset**.
 - **`/blog`** — SEO-optimized strategy guides, reset schedules, and creator OBS tutorials.
 - **`/pro`** — Hybrid Creator Pro & League branding page (`$0` community free forever, paid watermark-free OBS branding).
 
@@ -40,6 +40,7 @@ npm run dev
 ## Thursday 6:00 AM PKT Weekly FC Mobile Update Workflow
 
 1. **Automatic GitHub Actions Sync** (`.github/workflows/weekly-data-sync.yml`): Runs every Thursday at `01:30 UTC` (`06:30 AM PKT`), pulls **only open, publicly permitted JSON feeds** configured in `scripts/sources.json`, validates every card schema, and commits deltas to `src/data/json/fc-mobile.json`.
+2. **Portrait Refresh**: Run `node scripts/fetch-portraits.mjs` after adding new players to fetch cutout/portrait URLs from TheSportsDB & Wikipedia.
 2. **Manual 2-Minute Drop Import**: Save the week's headline players as `drops.csv` (`Name,Pos,OVR,Program,Club,Nation,Price`) and run:
    ```bash
    node scripts/import-csv.mjs ./drops.csv fcm-weekly-meta

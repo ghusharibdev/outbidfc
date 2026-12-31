@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { PlayerCard, RedactedPlayerCard } from '../../shared/types';
 
 function isRedacted(card: PlayerCard | RedactedPlayerCard): card is RedactedPlayerCard {
@@ -11,83 +11,130 @@ function initials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const NATION_SHORT: Record<string, string> = {
+  Argentina: 'ARG',
+  Belgium: 'BEL',
+  Brazil: 'BRA',
+  Canada: 'CAN',
+  Croatia: 'CRO',
+  Denmark: 'DEN',
+  Ecuador: 'ECU',
+  Egypt: 'EGY',
+  England: 'ENG',
+  France: 'FRA',
+  Georgia: 'GEO',
+  Germany: 'GER',
+  Hungary: 'HUN',
+  Italy: 'ITA',
+  Morocco: 'MAR',
+  'N. Ireland': 'NIR',
+  Netherlands: 'NED',
+  Norway: 'NOR',
+  Poland: 'POL',
+  Portugal: 'POR',
+  Slovenia: 'SVN',
+  Spain: 'ESP',
+  Sweden: 'SWE',
+  Switzerland: 'SUI',
+  Turkey: 'TUR',
+  USSR: 'URS',
+  Uruguay: 'URU',
+};
+
+function shortClub(club: string): string {
+  if (club === 'Icons') return 'ICON';
+  return club.length > 10 ? club.slice(0, 9).toUpperCase() : club.toUpperCase();
+}
+
 export const PlayerCardView: React.FC<{
   card: PlayerCard | RedactedPlayerCard;
   compact?: boolean;
   isDoubleValue?: boolean;
   isDiscounted?: boolean;
 }> = ({ card, compact, isDoubleValue, isDiscounted }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
   if (isRedacted(card)) {
     return (
-      <div className={`fc-card fc-card-mystery ${compact ? 'fc-card-compact' : ''}`}>
-        <div className="fc-card-top">
-          <div>
-            <div className="fc-ovr">??</div>
-            <div className="fc-pos">{card.posGroup}</div>
+      <div className={`fc-shield fc-shield-mystery ${compact ? 'fc-shield-compact' : ''}`}>
+        <div className="fc-shield-inner">
+          <div className="fc-shield-shine" />
+          <div className="fc-shield-top-badge">MYSTERY</div>
+          <div className="fc-shield-header">
+            <div className="fc-shield-meta-col">
+              <div className="fc-shield-ovr">??</div>
+              <div className="fc-shield-pos">{card.posGroup}</div>
+            </div>
+            <div className="fc-shield-mystery-orb">?</div>
           </div>
-          <span className="fc-program">MYSTERY</span>
-        </div>
-        <div
-          className="fc-avatar"
-          style={{
-            borderColor: 'rgba(16,185,129,0.6)',
-            background: 'rgba(16,185,129,0.14)',
-            fontSize: '2.4rem',
-          }}
-        >
-          ?
-        </div>
-        <div>
-          <div className="fc-name">Mystery {card.posGroup}</div>
-          <div className="fc-meta">Revealed on hammer or steal</div>
-        </div>
-        <div className="fc-stats">
-          <div className="fc-stat"><span>PAC</span><strong>??</strong></div>
-          <div className="fc-stat"><span>SHO</span><strong>??</strong></div>
-          <div className="fc-stat"><span>PAS</span><strong>??</strong></div>
-          <div className="fc-stat"><span>DRI</span><strong>??</strong></div>
-          <div className="fc-stat"><span>DEF</span><strong>??</strong></div>
-          <div className="fc-stat"><span>PHY</span><strong>??</strong></div>
+          <div className="fc-shield-lower">
+            <div className="fc-shield-name">HIDDEN {card.posGroup}</div>
+            <div className="fc-shield-sub">Reveals on hammer or steal</div>
+            <div className="fc-shield-divider" />
+            <div className="fc-shield-stats-2col">
+              <div className="fc-st"><span>??</span><label>PAC</label></div>
+              <div className="fc-st"><span>??</span><label>DRI</label></div>
+              <div className="fc-st"><span>??</span><label>SHO</label></div>
+              <div className="fc-st"><span>??</span><label>DEF</label></div>
+              <div className="fc-st"><span>??</span><label>PAS</label></div>
+              <div className="fc-st"><span>??</span><label>PHY</label></div>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
+  const showImage = Boolean(card.imageUrl && !imgFailed);
+  const flagLabel = NATION_SHORT[card.nation] ?? card.nation.slice(0, 3).toUpperCase();
+
   return (
-    <div className={`fc-card fc-card-${card.rarity} ${compact ? 'fc-card-compact' : ''}`}>
-      <div className="fc-card-top">
-        <div>
-          <div className="fc-ovr">{card.ovr}</div>
-          <div className="fc-pos">{card.position}</div>
+    <div className={`fc-shield fc-shield-${card.rarity} ${compact ? 'fc-shield-compact' : ''}`}>
+      <div className="fc-shield-inner">
+        <div className="fc-shield-shine" />
+
+        <div className="fc-shield-top-badge">
+          {isDoubleValue ? '2× LOT' : isDiscounted ? 'PRICE CUT' : card.program}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-          <span className="fc-program">{card.program}</span>
-          {isDoubleValue && (
-            <span className="pill pill-amber" style={{ fontSize: '0.6rem', padding: '2px 6px' }}>
-              2× LOT
-            </span>
-          )}
-          {isDiscounted && (
-            <span className="pill pill-rose" style={{ fontSize: '0.6rem', padding: '2px 6px' }}>
-              PRICE CUT
-            </span>
-          )}
+
+        <div className="fc-shield-header">
+          <div className="fc-shield-meta-col">
+            <div className="fc-shield-ovr">{card.ovr}</div>
+            <div className="fc-shield-pos">{card.position}</div>
+            <div className="fc-shield-chip" title={card.nation}>
+              {flagLabel}
+            </div>
+            <div className="fc-shield-club">{shortClub(card.club)}</div>
+          </div>
+
+          <div className="fc-shield-portrait-wrap">
+            {showImage ? (
+              <img
+                src={card.imageUrl}
+                alt={card.name}
+                className="fc-shield-portrait"
+                loading="eager"
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <div className="fc-shield-fallback">{initials(card.name)}</div>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="fc-avatar">{initials(card.name)}</div>
-      <div>
-        <div className="fc-name">{card.name}</div>
-        <div className="fc-meta">
-          {card.club} · {card.nation}
+
+        <div className="fc-shield-lower">
+          <div className="fc-shield-name">{card.name}</div>
+          <div className="fc-shield-divider" />
+          <div className="fc-shield-stats-2col">
+            <div className="fc-st"><span>{card.stats.pac}</span><label>PAC</label></div>
+            <div className="fc-st"><span>{card.stats.dri}</span><label>DRI</label></div>
+            <div className="fc-st"><span>{card.stats.sho}</span><label>SHO</label></div>
+            <div className="fc-st"><span>{card.stats.def}</span><label>DEF</label></div>
+            <div className="fc-st"><span>{card.stats.pas}</span><label>PAS</label></div>
+            <div className="fc-st"><span>{card.stats.phy}</span><label>PHY</label></div>
+          </div>
         </div>
-      </div>
-      <div className="fc-stats">
-        <div className="fc-stat"><span>PAC</span><strong>{card.stats.pac}</strong></div>
-        <div className="fc-stat"><span>SHO</span><strong>{card.stats.sho}</strong></div>
-        <div className="fc-stat"><span>PAS</span><strong>{card.stats.pas}</strong></div>
-        <div className="fc-stat"><span>DRI</span><strong>{card.stats.dri}</strong></div>
-        <div className="fc-stat"><span>DEF</span><strong>{card.stats.def}</strong></div>
-        <div className="fc-stat"><span>PHY</span><strong>{card.stats.phy}</strong></div>
       </div>
     </div>
   );

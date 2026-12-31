@@ -93,7 +93,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
         <ul class="footer-links">
           <li><a href="/fc-mobile">FC Mobile Season 27</a></li>
           <li><a href="/fc-27">EA FC 27 Auctions</a></li>
-          <li><a href="/fc-27#create-room">Pazjor Chaos Preset</a></li>
+          <li><a href="/fc-27#create-room">Chaos Arena Preset</a></li>
           <li><a href="/fc-mobile#custom-pool">Custom CSV/JSON Pool</a></li>
         </ul>
       </div>
@@ -102,7 +102,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
         <ul class="footer-links">
           <li><a href="/blog">All Strategy Guides</a></li>
           <li><a href="/blog/how-to-host-fc-mobile-player-auction">FC Mobile Hosting Guide</a></li>
-          <li><a href="/blog/pazjor-style-fc-27-auction-rules-guide">FC 27 Auction Rules</a></li>
+          <li><a href="/blog/fc-27-live-auction-rules-guide">FC 27 Auction Rules</a></li>
           <li><a href="/pro">Creator Pro &amp; OBS Mode</a></li>
         </ul>
       </div>
@@ -136,7 +136,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <meta name="theme-color" content="#070A0F" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/styles.css" />
   ${ldTags}
 </head>

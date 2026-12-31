@@ -694,7 +694,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                             ? 'MYSTERY LOT'
                             : 'LIVE BIDDING'}
                   </span>
-                  <span className="tabular" style={{ fontSize: '1.3rem', fontWeight: 700, color: timerColor }}>
+                  <span className="num-display" style={{ fontSize: '1.75rem', fontWeight: 800, color: timerColor, lineHeight: 1 }}>
                     {room.phase === 'paused' ? '⏸' : `${(timeLeftMs / 1000).toFixed(1)}s`}
                   </span>
                 </div>
@@ -730,11 +730,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                         : 'Opening Bid'}
                   </div>
                   <div
-                    className="tabular"
+                    className="num-display"
                     style={{
-                      fontSize: 'clamp(2.2rem, 5vw, 3.2rem)',
-                      fontWeight: 700,
-                      lineHeight: 1.05,
+                      fontSize: 'clamp(2.8rem, 6vw, 4rem)',
+                      fontWeight: 800,
+                      lineHeight: 0.98,
                       color: room.phase === 'steal' ? '#fda4af' : '#f8fafc',
                     }}
                   >
@@ -759,7 +759,9 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                         borderRadius: 999,
                         background: 'rgba(255,255,255,0.06)',
                         fontSize: '0.76rem',
-                        fontFamily: 'var(--font-mono)',
+                        fontFamily: 'var(--font-sans)',
+                        fontVariantNumeric: 'tabular-nums',
+                        fontWeight: 600,
                       }}
                     >
                       <span>Est. {formatMoney(revealedBaseValue)}</span>

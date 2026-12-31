@@ -66,31 +66,31 @@ export const BLOG_POSTS: BlogPost[] = [
     ],
   },
   {
-    slug: 'pazjor-style-fc-27-auction-rules-guide',
-    title: 'Pazjor-Style EA FC 27 Auctions: Exact Rules, Steals, Mystery Cards & Chaos Events',
+    slug: 'fc-27-live-auction-rules-guide',
+    title: 'EA FC 27 Live Auctions: Complete Rules, Steals, Mystery Cards & Chaos Events',
     description:
-      'Recreate viral YouTube EA FC 27 player auctions with $200M budgets, mystery position reveals, steal tokens, unsold price cuts, and unexpected chaos events.',
+      'Run competitive EA FC 27 player auctions with $200M budgets, mystery position reveals, steal tokens, unsold price cuts, and unexpected chaos events.',
     category: 'EA FC 27',
     readTime: '7 min read',
     publishedAt: '2026-12-26',
     updatedAt: '2026-12-31',
     keywords: [
-      'pazjor fc 27 auction',
+      'fc 27 live auction rules',
       'fc 27 auction game website',
-      'ea fc 27 player auction rules',
+      'ea fc 27 player auction simulator',
     ],
     sections: [
       {
-        heading: 'What Makes Creator Football Auctions Go Viral',
+        heading: 'What Makes Live Football Auctions So Exciting',
         paragraphs: [
-          'Popular YouTube creators such as Pazjor popularized head-to-head FC player auctions where managers compete on tight budgets to build a dream starting XI. The tension comes from four specific mechanics: mystery position reveals, limited steal tokens, unsold price cuts, and unpredictable twists that punish reckless spending.',
-          'Until now, creators had to rely on private overlays, spreadsheets, or manual voice tracking. OutbidFC builds every one of those mechanics directly into a real-time multiplayer browser board.',
+          'Live head-to-head FC player auctions pit managers against each other on tight budgets to build a dream starting XI. The tension comes from four signature mechanics: mystery position reveals, limited steal tokens, unsold price cuts, and unpredictable twists that punish reckless spending.',
+          'Until now, leagues and hosts had to rely on private overlays, spreadsheets, or manual voice tracking. OutbidFC builds every one of those mechanics directly into a real-time multiplayer browser arena.',
         ],
       },
       {
-        heading: 'The One-Click Pazjor Chaos Preset on /fc-27',
+        heading: 'The One-Click Chaos Arena Preset on /fc-27',
         paragraphs: [
-          'On the EA FC 27 route, click the Pazjor Chaos Preset to instantly apply the classic tournament ruleset:',
+          'On the EA FC 27 route, click the Chaos Arena Preset to instantly apply the flagship tournament ruleset:',
         ],
         bullets: [
           'World Cup Auction pool with 48 international superstars (83–91 OVR).',
@@ -148,8 +148,8 @@ export const BLOG_POSTS: BlogPost[] = [
         ],
         bullets: [
           'Official announcements on @EASFCMobile (X) and in-game news popups.',
-          'Community database trackers such as RenderZ and ZenithFCM for finalized OVRs and positions.',
-          'Structured event summaries on FIFAMobileGuide for full chapter card lists.',
+          'Open community player trackers for finalized OVRs, positions, and program tiers.',
+          'Structured weekly event summaries listing each chapter\'s headline drops.',
           'Open GitHub community JSON datasets synced automatically via OutbidFC\'s weekly GitHub Actions job.',
         ],
       },

@@ -56,7 +56,7 @@ export const PitchBoard: React.FC<{
             {manager.name}
           </span>
           {manager.isBot && (
-            <span style={{ fontSize: '0.62rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ fontSize: '0.64rem', color: '#94a3b8', fontFamily: 'var(--font-sans)', fontWeight: 700, letterSpacing: '0.04em' }}>
               AI
             </span>
           )}
@@ -104,7 +104,7 @@ export const PitchBoard: React.FC<{
                 fontSize={picked ? '4.8' : '3.8'}
                 fontWeight="700"
                 fill={picked ? '#04130d' : '#cbd5e1'}
-                style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                style={{ fontFamily: 'Barlow Condensed, Outfit, sans-serif', letterSpacing: '0.01em' }}
               >
                 {picked ? picked.card.ovr : slot.label}
               </text>
@@ -112,10 +112,10 @@ export const PitchBoard: React.FC<{
                 <text
                   y="11.8"
                   textAnchor="middle"
-                  fontSize="4.2"
-                  fontWeight="600"
+                  fontSize="4.3"
+                  fontWeight="700"
                   fill="#f8fafc"
-                  style={{ fontFamily: 'Inter, sans-serif' }}
+                  style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
                 >
                   {shortName(picked.card.name)}
                 </text>
@@ -132,7 +132,9 @@ export const PitchBoard: React.FC<{
           fontSize: '0.72rem',
           color: '#94a3b8',
           marginTop: 6,
-          fontFamily: 'var(--font-mono)',
+          fontFamily: 'var(--font-sans)',
+          fontVariantNumeric: 'tabular-nums',
+          fontWeight: 600,
         }}
       >
         <span>XI: {manager.squad.length}/11</span>

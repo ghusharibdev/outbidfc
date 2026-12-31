@@ -1,4 +1,4 @@
-import { getModeMeta, getPoolSummaries } from '../data/pools';
+import { getModeMeta, getPoolById, getPoolSummaries } from '../data/pools';
 import { BLOG_POSTS, getBlogPost } from './blog-data';
 import { escapeHtml, renderPageShell } from './seo-layout';
 import type { GameMode } from '../shared/types';
@@ -38,9 +38,51 @@ function renderFaqList(faqs: Array<{ q: string; a: string }>): string {
     .join('');
 }
 
+function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: string): string {
+  const shortClub = p.club === 'Icons' ? 'ICON' : p.club.slice(0, 9).toUpperCase();
+  const imgHtml = p.imageUrl
+    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait" loading="eager" referrerpolicy="no-referrer" />`
+    : `<div class="fc-shield-fallback">${escapeHtml(p.name.slice(0, 2).toUpperCase())}</div>`;
+  return `
+  <div class="${extraClass}">
+    <div class="fc-shield fc-shield-${escapeHtml(p.rarity)}">
+      <div class="fc-shield-inner">
+        <div class="fc-shield-shine"></div>
+        <div class="fc-shield-top-badge">${escapeHtml(p.program)}</div>
+        <div class="fc-shield-header">
+          <div class="fc-shield-meta-col">
+            <div class="fc-shield-ovr">${p.ovr}</div>
+            <div class="fc-shield-pos">${escapeHtml(p.position)}</div>
+            <div class="fc-shield-chip">${escapeHtml(p.nation.slice(0, 3).toUpperCase())}</div>
+            <div class="fc-shield-club">${escapeHtml(shortClub)}</div>
+          </div>
+          <div class="fc-shield-portrait-wrap">${imgHtml}</div>
+        </div>
+        <div class="fc-shield-lower">
+          <div class="fc-shield-name">${escapeHtml(p.name)}</div>
+          <div class="fc-shield-divider"></div>
+          <div class="fc-shield-stats-2col">
+            <div class="fc-st"><span>${p.stats.pac}</span><label>PAC</label></div>
+            <div class="fc-st"><span>${p.stats.dri}</span><label>DRI</label></div>
+            <div class="fc-st"><span>${p.stats.sho}</span><label>SHO</label></div>
+            <div class="fc-st"><span>${p.stats.def}</span><label>DEF</label></div>
+            <div class="fc-st"><span>${p.stats.pas}</span><label>PAS</label></div>
+            <div class="fc-st"><span>${p.stats.phy}</span><label>PHY</label></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
 export function renderHomePage(origin: string): string {
   const fcmMeta = getModeMeta('fc-mobile');
   const fc27Meta = getModeMeta('fc-27');
+  const metaPool = getPoolById('fcm-weekly-meta')?.players ?? [];
+  const pickCard = (name: string) => metaPool.find((p) => p.name === name) ?? metaPool[0];
+  const showcaseLeft = pickCard('Lamine Yamal');
+  const showcaseCenter = pickCard('Kylian Mbappe');
+  const showcaseRight = pickCard('Ruud Gullit');
   const faqs = [
     {
       q: 'Is OutbidFC free to play?',
@@ -48,7 +90,7 @@ export function renderHomePage(origin: string): string {
     },
     {
       q: 'What makes OutbidFC different from regular football draft websites?',
-      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 stars (83–95 OVR), plus Pazjor-style creator mechanics: live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, and broadcast OBS overlays.',
+      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 stars (83–95 OVR), with live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, FC-style shield cards, and broadcast OBS overlays.',
     },
     {
       q: 'How do weekly FC Mobile updates work?',
@@ -78,51 +120,62 @@ export function renderHomePage(origin: string): string {
   const content = `
   <main>
     <section class="hero-section">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="eyebrow">
-            <span class="live-dot"></span>
-            Live Multiplayer Auction Arena
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow">
+              <span class="live-dot"></span>
+              Live Multiplayer Auction Arena
+            </div>
+            <h1 class="hero-title">
+              The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
+            </h1>
+            <p class="hero-subtitle">
+              Host live player auctions in seconds—zero login, authentic FC-style shield cards, 4-3-3 pitch boards, mystery reveals, steal tokens, toggleable chaos events, and clean OBS overlays.
+            </p>
+            <div class="hero-actions">
+              <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
+              <a href="/fc-27" class="btn btn-secondary btn-lg">Play EA FC 27 Mode</a>
+            </div>
+            <div class="hero-trust">
+              <span>✓ Free forever for players</span>
+              <span>✓ No signup required</span>
+              <span>✓ Mobile &amp; OBS ready</span>
+            </div>
           </div>
-          <h1 class="hero-title">
-            The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
-          </h1>
-          <p class="hero-subtitle">
-            Host Pazjor-style player auctions in seconds—zero login, live bidding rooms, 4-3-3 pitch boards, mystery cards, steal tokens, toggleable chaos events, and clean OBS overlays.
-          </p>
-          <div class="hero-actions">
-            <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
-            <a href="/fc-27" class="btn btn-secondary btn-lg">Play EA FC 27 Mode</a>
-          </div>
-          <div class="hero-trust">
-            <span>✓ Free forever for players</span>
-            <span>✓ No signup required</span>
-            <span>✓ Mobile &amp; OBS ready</span>
+
+          <div class="hero-showcase" aria-label="Featured FC-style player cards">
+            <div class="hero-showcase-glow"></div>
+            <div class="hero-fan">
+              ${showcaseLeft ? renderShieldSsr(showcaseLeft, 'hero-fan-left') : ''}
+              ${showcaseCenter ? renderShieldSsr(showcaseCenter, 'hero-fan-center') : ''}
+              ${showcaseRight ? renderShieldSsr(showcaseRight, 'hero-fan-right') : ''}
+            </div>
           </div>
         </div>
 
-        <div class="hero-modes">
+        <div class="hero-modes-strip">
           <a href="/fc-mobile" class="mode-tile mode-tile-cyan">
             <div class="mode-tile-head">
               <span class="pill pill-cyan">Season 27</span>
               <span class="mono-muted">108–124 OVR</span>
             </div>
-            <h2>/fc-mobile</h2>
+            <h2>FC Mobile</h2>
             <p>High-OVR promo stars, Icons, Rising Stars &amp; Thursday 6 AM PKT weekly sync.</p>
             <div class="mode-tile-foot">
-              <span>${escapeHtml(fcmMeta.updatedAt.slice(0, 10))}</span>
+              <span>Updated ${escapeHtml(fcmMeta.updatedAt.slice(0, 10))}</span>
               <span class="mode-go">Enter Arena →</span>
             </div>
           </a>
           <a href="/fc-27" class="mode-tile mode-tile-amber">
             <div class="mode-tile-head">
-              <span class="pill pill-amber">Creator Preset</span>
+              <span class="pill pill-amber">Chaos Preset</span>
               <span class="mono-muted">83–95 OVR</span>
             </div>
-            <h2>/fc-27</h2>
-            <p>World Cup, UCL &amp; Icons pools with one-click Pazjor Chaos Ruleset.</p>
+            <h2>EA FC 27</h2>
+            <p>World Cup, UCL &amp; Icons pools with one-click Chaos Arena Ruleset.</p>
             <div class="mode-tile-foot">
-              <span>${escapeHtml(fc27Meta.updatedAt.slice(0, 10))}</span>
+              <span>Updated ${escapeHtml(fc27Meta.updatedAt.slice(0, 10))}</span>
               <span class="mode-go">Enter Arena →</span>
             </div>
           </a>
@@ -258,8 +311,8 @@ export function renderModePage(origin: string, mode: GameMode): string {
       ]
     : [
         {
-          q: 'Does /fc-27 include Pazjor-style auction rules?',
-          a: 'Yes. Click the Pazjor Chaos Preset to load the World Cup 83–91 pool, $200M budget, 4-3-3 pitch board, mystery position cards, 2 steal tokens, unsold price cuts, and toggleable chaos events.',
+          q: 'Does /fc-27 include a ready-made chaos auction preset?',
+          a: 'Yes. Click the Chaos Arena Preset to load the World Cup 83–91 pool, $200M budget, 4-3-3 pitch board, mystery position cards, 2 steal tokens, unsold price cuts, and toggleable chaos events.',
         },
         {
           q: 'Can I turn off unexpected events like Transfer Bans?',
@@ -285,7 +338,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
           ${
             isMobile
               ? 'The dedicated multiplayer bidding platform for FC Mobile leagues and content creators. Draft high-OVR Season 27 promo cards and Icons with live mystery reveals, steals, and custom pools.'
-              : 'Recreate viral World Cup, UCL, and Icons live auctions with friends or AI bots. Includes one-click Pazjor Chaos Preset, steal windows, reserve math, and OBS clean capture.'
+              : 'Host live World Cup, UCL, and Icons auctions with friends or AI bots. Includes one-click Chaos Arena Preset, steal windows, reserve math, and OBS clean capture.'
           }
         </p>
         <div class="hero-trust">
@@ -337,10 +390,10 @@ export function renderModePage(origin: string, mode: GameMode): string {
   return renderPageShell({
     title: isMobile
       ? 'FC Mobile Auction Simulator (Season 27) — Live Multiplayer | OutbidFC'
-      : 'EA FC 27 Player Auction Game — Pazjor-Style Live Bidding | OutbidFC',
+      : 'EA FC 27 Player Auction Game — Live Multiplayer Bidding | OutbidFC',
     description: isMobile
       ? 'Host live FC Mobile Season 27 player auctions with high-OVR 108–124 promo cards, Icons, mystery reveals, steal tokens, chaos events, and custom CSV pool import.'
-      : 'Play free EA FC 27 multiplayer player auctions with World Cup, UCL & Icons pools. Includes Pazjor-style mystery cards, steal tokens, transfer bans, and OBS mode.',
+      : 'Play free EA FC 27 multiplayer player auctions with World Cup, UCL & Icons pools. Includes mystery cards, steal tokens, transfer bans, and OBS mode.',
     canonicalUrl: `${origin}${path}`,
     origin,
     activeNav: mode,
@@ -421,7 +474,7 @@ export function renderBlogIndexPage(origin: string): string {
       </nav>
       <div class="section-head">
         <h1 class="page-h1">FC Mobile &amp; FC 27 Auction Guides</h1>
-        <p>Tactics, Thursday reset schedules, Pazjor-style creator setups, and OBS overlay walkthroughs.</p>
+        <p>Tactics, Thursday reset schedules, live auction rulesets, and OBS overlay walkthroughs.</p>
       </div>
       <div class="blog-grid">${cards}</div>
     </div>
@@ -430,7 +483,7 @@ export function renderBlogIndexPage(origin: string): string {
   return renderPageShell({
     title: 'FC Mobile & EA FC 27 Auction Guides & Strategy Blog | OutbidFC',
     description:
-      'Guides on hosting FC Mobile Season 27 player auctions, Pazjor-style FC 27 auction rules, Thursday 6 AM PKT resets, bidding strategies, and OBS overlays.',
+      'Guides on hosting FC Mobile Season 27 player auctions, EA FC 27 live auction rules, Thursday 6 AM PKT resets, bidding strategies, and OBS overlays.',
     canonicalUrl: `${origin}/blog`,
     origin,
     activeNav: 'blog',

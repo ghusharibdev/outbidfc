@@ -37,10 +37,12 @@ export interface PlayerCard {
   posGroup: PositionGroup;
   ovr: number;
   nation: string;
+  nationCode?: string;
   club: string;
   program: string;
   rarity: CardRarity;
   baseValue: number;
+  imageUrl?: string;
   stats: PlayerStats;
 }
 

@@ -137,6 +137,11 @@ async function main() {
       const key = `${c.name.toLowerCase()}:${c.ovr}`;
       if (existingKeys.has(key) || existingIds.has(c.id)) continue;
       if (validateCard(c)) {
+        const matchWithImage = fcmJson.pools
+          .flatMap((p) => p.players)
+          .find((pl) => pl.name.toLowerCase() === c.name.toLowerCase() && pl.imageUrl);
+        if (matchWithImage?.imageUrl) c.imageUrl = matchWithImage.imageUrl;
+        if (matchWithImage?.nationCode) c.nationCode = matchWithImage.nationCode;
         targetPool.players.push(c);
         existingKeys.add(key);
         existingIds.add(c.id);
