@@ -296,12 +296,13 @@ export class AuctionRoom extends DurableObject<Env> {
     };
   }
 
-  private broadcastState(): void {
+  private broadcastState(excludeWs?: WebSocket): void {
     const s = this.getState();
     if (!s) return;
     const msg: ServerWsMessage = { type: 'state', state: this.toPublicState(s) };
     const raw = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
+      if (excludeWs && ws === excludeWs) continue;
       try {
         ws.send(raw);
       } catch {
@@ -532,7 +533,7 @@ export class AuctionRoom extends DurableObject<Env> {
             isSpectator: true,
             state: this.toPublicState(s),
           });
-          this.broadcastState();
+          this.broadcastState(ws);
           return;
         }
 
@@ -555,7 +556,7 @@ export class AuctionRoom extends DurableObject<Env> {
                 isSpectator: false,
                 state: this.toPublicState(s),
               });
-              this.broadcastState();
+              this.broadcastState(ws);
               return;
             }
           }
@@ -579,7 +580,7 @@ export class AuctionRoom extends DurableObject<Env> {
             type: 'error',
             message: 'Auction already started — joined as Spectator.',
           });
-          this.broadcastState();
+          this.broadcastState(ws);
           return;
         }
 
@@ -619,7 +620,7 @@ export class AuctionRoom extends DurableObject<Env> {
           isSpectator: false,
           state: this.toPublicState(s),
         });
-        this.broadcastState();
+        this.broadcastState(ws);
         return;
       }
 

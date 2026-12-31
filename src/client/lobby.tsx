@@ -161,6 +161,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
         code?: string;
         hostId?: string;
         hostToken?: string;
+        state?: unknown;
         error?: string;
       };
       if (!res.ok || !data.code) {
@@ -177,6 +178,13 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             name: hostName.trim() || 'Host',
           }),
         );
+      }
+      if (data.state) {
+        try {
+          sessionStorage.setItem(`outbidfc_room_cache_${data.code}`, JSON.stringify(data.state));
+        } catch {
+          // Ignore storage quota errors
+        }
       }
       window.location.href = `/room/${data.code}`;
     } catch {

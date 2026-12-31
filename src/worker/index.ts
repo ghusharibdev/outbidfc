@@ -64,9 +64,25 @@ app.get('/fc-27', (c) => {
   return c.html(renderModePage(origin, 'fc-27'));
 });
 
-app.get('/room/:code', (c) => {
+app.get('/room/:code', async (c) => {
   const origin = new URL(c.req.url).origin;
-  const code = c.req.param('code').toUpperCase();
+  const code = c.req.param('code').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (code.length < 4) {
+    return c.html(renderRoomPage(origin, code, { initialRoom: null, notFound: true }), 404);
+  }
+  try {
+    const stub = c.env.AUCTION_ROOMS.getByName(code);
+    const res = await stub.fetch('https://internal/state');
+    if (res.status === 404) {
+      return c.html(renderRoomPage(origin, code, { initialRoom: null, notFound: true }), 404);
+    }
+    if (res.ok) {
+      const initialRoom = await res.json();
+      return c.html(renderRoomPage(origin, code, { initialRoom, notFound: false }));
+    }
+  } catch {
+    // Fall back to live WebSocket connect on transient lookup failure
+  }
   return c.html(renderRoomPage(origin, code));
 });
 

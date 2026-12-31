@@ -463,15 +463,42 @@ export function renderModePage(origin: string, mode: GameMode): string {
   });
 }
 
-export function renderRoomPage(origin: string, code: string): string {
+export interface RenderRoomOptions {
+  initialRoom?: unknown | null;
+  notFound?: boolean;
+}
+
+export function renderRoomPage(
+  origin: string,
+  code: string,
+  opts?: RenderRoomOptions,
+): string {
   const safeCode = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const notFound = Boolean(opts?.notFound);
+  const initialJson = opts?.initialRoom
+    ? `<script id="initial-room-data" type="application/json">${JSON.stringify(opts.initialRoom).replace(/</g, '\\u003c')}</script>`
+    : '';
   const content = `
-  <div id="room-root" data-room-code="${escapeHtml(safeCode)}">
-    <div class="room-loading">
+  <div id="room-root" data-room-code="${escapeHtml(safeCode)}" data-not-found="${notFound ? 'true' : 'false'}">
+    ${
+      notFound
+        ? `<div class="room-loading" style="padding:24px;text-align:center;">
+      <span class="pill pill-rose">Room Not Found</span>
+      <h1 style="font-size:clamp(1.7rem,4vw,2.3rem);margin:6px 0 0;">Room ${escapeHtml(safeCode)} Doesn&apos;t Exist</h1>
+      <p style="max-width:420px;margin:0;color:var(--text-muted);">Double-check the 6-character code or launch a brand-new FC Mobile or EA FC 27 auction room below.</p>
+      <div class="cta-row" style="justify-content:center;margin-top:8px;">
+        <a href="/fc-mobile" class="btn btn-primary btn-md">New FC Mobile Room</a>
+        <a href="/fc-27" class="btn btn-secondary btn-md">New EA FC 27 Room</a>
+        <a href="/" class="btn btn-ghost btn-md">Home</a>
+      </div>
+    </div>`
+        : `<div class="room-loading">
       <div class="spinner"></div>
       <p>Connecting to live auction room <strong>${escapeHtml(safeCode)}</strong>…</p>
-    </div>
-  </div>`;
+    </div>`
+    }
+  </div>
+  ${initialJson}`;
 
   return renderPageShell({
     title: `Room ${safeCode} — Live Auction | OutbidFC`,

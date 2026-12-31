@@ -24,16 +24,59 @@ interface StoredAuth {
   name: string;
 }
 
+function readInitialRoomState(roomCode: string): PublicRoomState | null {
+  try {
+    const el = document.getElementById('initial-room-data');
+    if (el && el.textContent) {
+      const parsed = JSON.parse(el.textContent) as PublicRoomState;
+      if (parsed && parsed.code === roomCode) return parsed;
+    }
+  } catch {
+    // Ignore malformed embedded state
+  }
+  try {
+    const cached = sessionStorage.getItem(`outbidfc_room_cache_${roomCode}`);
+    if (cached) {
+      const parsed = JSON.parse(cached) as PublicRoomState;
+      if (parsed && parsed.code === roomCode) return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function readInitialNotFound(): boolean {
+  return document.getElementById('room-root')?.getAttribute('data-not-found') === 'true';
+}
+
+function readInitialMyId(roomCode: string, initialRoom: PublicRoomState | null): string | null {
+  if (!initialRoom) return null;
+  try {
+    const raw = localStorage.getItem(`outbidfc_auth_${roomCode}`);
+    if (!raw) return null;
+    const auth = JSON.parse(raw) as StoredAuth;
+    if (auth.managerId && initialRoom.managers.some((m) => m.id === auth.managerId)) {
+      return auth.managerId;
+    }
+  } catch {
+    // Ignore parse error
+  }
+  return null;
+}
+
 const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const qs = useMemo(() => new URLSearchParams(window.location.search), []);
+  const initialRoom = useMemo(() => readInitialRoomState(roomCode), [roomCode]);
+  const initialNotFound = useMemo(() => readInitialNotFound(), []);
   const [obsMode, setObsMode] = useState(qs.get('obs') === '1');
   const [muted, setMuted] = useState(false);
   const [brandName, setBrandName] = useState('');
 
-  const [room, setRoom] = useState<PublicRoomState | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [room, setRoom] = useState<PublicRoomState | null>(initialRoom);
+  const [notFound, setNotFound] = useState(initialNotFound);
   const [selectedSummaryMgrId, setSelectedSummaryMgrId] = useState<string | null>(null);
-  const [myId, setMyId] = useState<string | null>(null);
+  const [myId, setMyId] = useState<string | null>(() => readInitialMyId(roomCode, initialRoom));
   const [isSpectator, setIsSpectator] = useState(false);
   const [connected, setConnected] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -44,7 +87,15 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [mobileTab, setMobileTab] = useState<'stage' | 'pitch' | 'rivals'>('stage');
   const [selectedRivalId, setSelectedRivalId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const serverOffsetRef = useRef<number>(0);
+  const serverOffsetRef = useRef<number>(
+    initialRoom && typeof initialRoom.serverTime === 'number'
+      ? initialRoom.serverTime - Date.now()
+      : 0,
+  );
+  const roomRef = useRef<PublicRoomState | null>(initialRoom);
+  useEffect(() => {
+    roomRef.current = room;
+  }, [room]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
@@ -102,9 +153,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     }
   }, [nowMs, room?.phaseEndsAt, room?.phase]);
 
-  // WebSocket connect + reconnect (with 404 check so invalid codes don't spin forever)
+  // Immediate WebSocket connect + fast reconnect (no blocking serial /state waterfall)
   useEffect(() => {
+    if (initialNotFound) return;
     let closedByUnmount = false;
+    let checked404 = false;
     let retryTimer: number | null = null;
 
     const connect = () => {
@@ -154,6 +207,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             setRoom(msg.state);
             setMyId(msg.managerId);
             setIsSpectator(msg.isSpectator);
+            try {
+              sessionStorage.removeItem(`outbidfc_room_cache_${roomCode}`);
+            } catch {
+              // Ignore
+            }
             if (msg.managerId && msg.token) {
               setNeedsJoinPrompt(false);
               const existing = msg.state.managers.find((m) => m.id === msg.managerId);
@@ -181,31 +239,35 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
 
       ws.onclose = () => {
         setConnected(false);
-        if (!closedByUnmount) {
-          retryTimer = window.setTimeout(connect, 1800);
+        if (closedByUnmount) return;
+        if (!roomRef.current && !checked404) {
+          checked404 = true;
+          fetch(`/api/rooms/${roomCode}/state`)
+            .then((res) => {
+              if (closedByUnmount) return;
+              if (res.status === 404) {
+                setNotFound(true);
+                return;
+              }
+              retryTimer = window.setTimeout(connect, 650);
+            })
+            .catch(() => {
+              if (!closedByUnmount) retryTimer = window.setTimeout(connect, 650);
+            });
+          return;
         }
+        retryTimer = window.setTimeout(connect, 650);
       };
     };
 
-    fetch(`/api/rooms/${roomCode}/state`)
-      .then((res) => {
-        if (closedByUnmount) return;
-        if (res.status === 404) {
-          setNotFound(true);
-          return;
-        }
-        connect();
-      })
-      .catch(() => {
-        if (!closedByUnmount) connect();
-      });
+    connect();
 
     return () => {
       closedByUnmount = true;
       if (retryTimer) clearTimeout(retryTimer);
       wsRef.current?.close();
     };
-  }, [roomCode, authKey, qs, showToast]);
+  }, [roomCode, authKey, qs, showToast, initialNotFound]);
 
   const me = useMemo(
     () => room?.managers.find((m) => m.id === myId) ?? null,

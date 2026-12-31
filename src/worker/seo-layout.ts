@@ -34,6 +34,9 @@ export function renderPageShell(opts: SeoShellOptions): string {
   const scriptTags = (opts.scripts ?? [])
     .map((src) => `<script type="module" src="${escapeHtml(src)}"></script>`)
     .join('\n  ');
+  const preloadTags = (opts.scripts ?? [])
+    .map((src) => `<link rel="modulepreload" href="${escapeHtml(src)}" />`)
+    .join('\n  ');
 
   const navLink = (
     href: string,
@@ -151,6 +154,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/styles.css" />
+  ${preloadTags}
   ${ldTags}
 </head>
 <body class="${escapeHtml(opts.bodyClass ?? 'page-body')}">
