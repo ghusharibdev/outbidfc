@@ -59,4 +59,4 @@ Add these repository secrets under **Settings → Secrets and variables → Acti
 - `CLOUDFLARE_ACCOUNT_ID`
 
 ### Enabling Payments on `/pro`
-Set `PRO_CHECKOUT_URL` in `wrangler.jsonc` (e.g., your Lemon Squeezy, Paddle, or Ko-fi checkout URL) and redeploy.
+Set `PRO_CHECKOUT_URL` in `wrangler.jsonc` (e.g., your **Paddle** checkout link for global creators or **Safepay / PayFast** hosted checkout link for local Pakistan JazzCash/Easypaisa/Raast payments) and push to `main`. *(Do not use Lemon Squeezy — closed new sign-ups Nov 2026 and shuts down March 31, 2027.)*

@@ -602,7 +602,7 @@ export function renderProPage(origin: string, checkoutUrl: string): string {
           </ul>
           ${ctaHtml}
           <p class="pricing-note">
-            Supports international cards via Merchant of Record (Lemon Squeezy / Paddle / Ko-fi). Local JazzCash / Easypaisa bank transfer available for custom PK/South Asian league packages.
+            International cards &amp; PayPal via <strong>Paddle</strong> (Merchant of Record — Pakistan supported via Payoneer or SWIFT wire). Local JazzCash, Easypaisa, Raast &amp; Pakistani cards via <strong>Safepay / PayFast</strong>.
           </p>
         </div>
 
