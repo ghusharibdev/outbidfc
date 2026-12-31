@@ -1,0 +1,682 @@
+import { getModeMeta, getPoolSummaries } from '../data/pools';
+import { BLOG_POSTS, getBlogPost } from './blog-data';
+import { escapeHtml, renderPageShell } from './seo-layout';
+import type { GameMode } from '../shared/types';
+
+function renderPoolCards(mode: GameMode): string {
+  const pools = getPoolSummaries(mode);
+  return pools
+    .map(
+      (p) => `
+    <article class="surface-card pool-card">
+      <div class="pool-card-top">
+        <span class="pill ${mode === 'fc-mobile' ? 'pill-cyan' : 'pill-amber'}">${escapeHtml(p.badge)}</span>
+        <span class="mono-muted">OVR ${escapeHtml(p.ovrRange)}</span>
+      </div>
+      <h3 class="card-title">${escapeHtml(p.name)}</h3>
+      <p class="card-desc">${escapeHtml(p.description)}</p>
+      <div class="pool-stats">
+        <span><strong>${p.playerCount}</strong> cards</span>
+        <span><strong>$${p.defaultBudget}M</strong> budget</span>
+        <span>GK ${p.counts.GK} · DEF ${p.counts.DEF} · MID ${p.counts.MID} · ATT ${p.counts.ATT}</span>
+      </div>
+      <div class="pool-meta">Updated ${escapeHtml(p.updatedAt)}</div>
+    </article>`,
+    )
+    .join('');
+}
+
+function renderFaqList(faqs: Array<{ q: string; a: string }>): string {
+  return faqs
+    .map(
+      (f) => `
+    <details class="faq-item">
+      <summary>${escapeHtml(f.q)}</summary>
+      <p>${escapeHtml(f.a)}</p>
+    </details>`,
+    )
+    .join('');
+}
+
+export function renderHomePage(origin: string): string {
+  const fcmMeta = getModeMeta('fc-mobile');
+  const fc27Meta = getModeMeta('fc-27');
+  const faqs = [
+    {
+      q: 'Is OutbidFC free to play?',
+      a: 'Yes. Standard multiplayer rooms for both FC Mobile and EA FC 27—including Mystery Cards, Steal Tokens, Price Cuts, Chaos Events, AI Bots, and OBS Clean Mode—are completely free with no login required.',
+    },
+    {
+      q: 'What makes OutbidFC different from regular football draft websites?',
+      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 stars (83–95 OVR), plus Pazjor-style creator mechanics: live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, and broadcast OBS overlays.',
+    },
+    {
+      q: 'How do weekly FC Mobile updates work?',
+      a: 'FC Mobile drops new promo players every Thursday at 06:00 AM PKT (01:00 UTC). OutbidFC syncs open community feeds via GitHub Actions and supports instant CSV/JSON Custom Pool imports for brand-new drops.',
+    },
+    {
+      q: 'Can I play solo if my friends are offline?',
+      a: 'Yes! Add 1 to 3 built-in AI Bot Managers when creating a room to test budgets, practice steal timing, or record solo auction videos.',
+    },
+  ];
+
+  const latestPosts = BLOG_POSTS.slice(0, 3)
+    .map(
+      (post) => `
+    <a href="/blog/${escapeHtml(post.slug)}" class="surface-card blog-card">
+      <div class="blog-card-meta">
+        <span class="pill pill-emerald">${escapeHtml(post.category)}</span>
+        <span class="mono-muted">${escapeHtml(post.readTime)}</span>
+      </div>
+      <h3 class="card-title">${escapeHtml(post.title)}</h3>
+      <p class="card-desc">${escapeHtml(post.description)}</p>
+      <span class="read-more">Read guide →</span>
+    </a>`,
+    )
+    .join('');
+
+  const content = `
+  <main>
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="live-dot"></span>
+            Live Multiplayer Auction Arena
+          </div>
+          <h1 class="hero-title">
+            The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
+          </h1>
+          <p class="hero-subtitle">
+            Host Pazjor-style player auctions in seconds—zero login, live bidding rooms, 4-3-3 pitch boards, mystery cards, steal tokens, toggleable chaos events, and clean OBS overlays.
+          </p>
+          <div class="hero-actions">
+            <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
+            <a href="/fc-27" class="btn btn-secondary btn-lg">Play EA FC 27 Mode</a>
+          </div>
+          <div class="hero-trust">
+            <span>✓ Free forever for players</span>
+            <span>✓ No signup required</span>
+            <span>✓ Mobile &amp; OBS ready</span>
+          </div>
+        </div>
+
+        <div class="hero-modes">
+          <a href="/fc-mobile" class="mode-tile mode-tile-cyan">
+            <div class="mode-tile-head">
+              <span class="pill pill-cyan">Season 27</span>
+              <span class="mono-muted">108–124 OVR</span>
+            </div>
+            <h2>/fc-mobile</h2>
+            <p>High-OVR promo stars, Icons, Rising Stars &amp; Thursday 6 AM PKT weekly sync.</p>
+            <div class="mode-tile-foot">
+              <span>${escapeHtml(fcmMeta.updatedAt.slice(0, 10))}</span>
+              <span class="mode-go">Enter Arena →</span>
+            </div>
+          </a>
+          <a href="/fc-27" class="mode-tile mode-tile-amber">
+            <div class="mode-tile-head">
+              <span class="pill pill-amber">Creator Preset</span>
+              <span class="mono-muted">83–95 OVR</span>
+            </div>
+            <h2>/fc-27</h2>
+            <p>World Cup, UCL &amp; Icons pools with one-click Pazjor Chaos Ruleset.</p>
+            <div class="mode-tile-foot">
+              <span>${escapeHtml(fc27Meta.updatedAt.slice(0, 10))}</span>
+              <span class="mode-go">Enter Arena →</span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="create-room" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Launch or Join a Live Auction</h2>
+          <p>Start a multiplayer room, solo demo vs AI bots, or import your own CSV/JSON player pool.</p>
+        </div>
+        <div id="lobby-root" data-default-mode="fc-mobile">
+          <div class="lobby-skeleton">Loading live room creator…</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built for Creators, Leagues &amp; Pure Chaos</h2>
+          <p>Every rule is toggleable—play strict competitive drafting or turn every twist on maximum.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-amber">?</div>
+            <h3>Mystery Position Cards</h3>
+            <p>Hide the player's name and OVR behind a sleek Mystery Shield until the gavel drops or someone steals the lot.</p>
+          </div>
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-rose">⚡</div>
+            <h3>Steal Window &amp; Tokens</h3>
+            <p>Give every manager 1–3 steal tokens to hijack a rival's winning bid for +15% inside a tense 6.5-second window.</p>
+          </div>
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-emerald">!</div>
+            <h3>Toggleable Chaos Events</h3>
+            <p>Transfer Bans, -15% Budget Cuts, Sponsor Cash hikes, Luxury Tax Audits, Double Value Lots, and Flash Blitz payouts.</p>
+          </div>
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-cyan">TV</div>
+            <h3>OBS Clean Broadcast Mode</h3>
+            <p>One-click 16:9 widescreen capture mode with subtle audio cues, deal/overpay gauges, and tactical pitch boards.</p>
+          </div>
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-violet">CSV</div>
+            <h3>Custom Pool Importer</h3>
+            <p>Paste any CSV or JSON list for league nights, nation-only challenges, or fresh Thursday FC Mobile promo drops.</p>
+          </div>
+          <div class="surface-card feature-card">
+            <div class="feature-icon icon-emerald">XI</div>
+            <h3>Auto Tournament Simulation</h3>
+            <p>Finish with a simulated round-robin league, champion banner, Best Bargain award, and Biggest Overpay roast.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head section-head-row">
+          <div>
+            <h2>Latest Auction Guides &amp; Playbooks</h2>
+            <p>Learn how to host better rooms, budget smartly, and record creator-grade videos.</p>
+          </div>
+          <a href="/blog" class="btn btn-secondary btn-sm">View all guides</a>
+        </div>
+        <div class="blog-grid">${latestPosts}</div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container narrow">
+        <div class="section-head">
+          <h2>Frequently Asked Questions</h2>
+        </div>
+        <div class="faq-list">${renderFaqList(faqs)}</div>
+      </div>
+    </section>
+  </main>`;
+
+  return renderPageShell({
+    title: 'OutbidFC — Live FC Mobile & EA FC 27 Player Auction Simulator',
+    description:
+      'Free live multiplayer football player auction website for FC Mobile Season 27 and EA FC 27. Mystery cards, steal tokens, toggleable chaos events, custom CSV pools & OBS mode.',
+    canonicalUrl: `${origin}/`,
+    origin,
+    activeNav: 'home',
+    scripts: ['/assets/lobby.js'],
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: 'OutbidFC',
+        url: `${origin}/`,
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Web',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        description:
+          'Real-time multiplayer football player auction simulator for FC Mobile Season 27 and EA FC 27.',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+    ],
+    content,
+  });
+}
+
+export function renderModePage(origin: string, mode: GameMode): string {
+  const isMobile = mode === 'fc-mobile';
+  const meta = getModeMeta(mode);
+  const path = isMobile ? '/fc-mobile' : '/fc-27';
+
+  const faqs = isMobile
+    ? [
+        {
+          q: 'Are FC Mobile promo cards included up to 124 OVR?',
+          a: 'Yes. The Season 27 Weekly Meta and Icons pools include balanced GK, DEF, MID, and ATT cards up to 124 OVR alongside a Rising Stars 108–116 value pool.',
+        },
+        {
+          q: 'How often does the FC Mobile pool update?',
+          a: 'A GitHub Actions pipeline runs every Thursday after the 06:00 AM PKT (01:00 UTC) reset to validate and merge open community feeds. You can also paste custom promo cards anytime via the CSV/JSON importer.',
+        },
+      ]
+    : [
+        {
+          q: 'Does /fc-27 include Pazjor-style auction rules?',
+          a: 'Yes. Click the Pazjor Chaos Preset to load the World Cup 83–91 pool, $200M budget, 4-3-3 pitch board, mystery position cards, 2 steal tokens, unsold price cuts, and toggleable chaos events.',
+        },
+        {
+          q: 'Can I turn off unexpected events like Transfer Bans?',
+          a: 'Absolutely. You can disable all chaos events or switch individual events (Transfer Ban, Budget Cut, Sponsor Cash, Luxury Tax, Double Value, Flash Blitz) on or off.',
+        },
+      ];
+
+  const content = `
+  <main>
+    <section class="hero-section hero-compact">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> <span>/</span> <span>${isMobile ? 'FC Mobile' : 'EA FC 27'}</span>
+        </nav>
+        <div class="eyebrow">
+          <span class="live-dot ${isMobile ? 'dot-cyan' : 'dot-amber'}"></span>
+          ${isMobile ? 'Updated for Season 27 · Thursday 6 AM PKT Cycle' : 'EA FC 27 · Creator Broadcast Edition'}
+        </div>
+        <h1 class="hero-title">
+          ${isMobile ? 'FC Mobile <span class="text-gradient">Player Auction</span> Arena' : 'EA FC 27 <span class="text-gradient-gold">Player Auction</span> Arena'}
+        </h1>
+        <p class="hero-subtitle">
+          ${
+            isMobile
+              ? 'The dedicated multiplayer bidding platform for FC Mobile leagues and content creators. Draft high-OVR Season 27 promo cards and Icons with live mystery reveals, steals, and custom pools.'
+              : 'Recreate viral World Cup, UCL, and Icons live auctions with friends or AI bots. Includes one-click Pazjor Chaos Preset, steal windows, reserve math, and OBS clean capture.'
+          }
+        </p>
+        <div class="hero-trust">
+          <span>Season: <strong>${escapeHtml(meta.season)}</strong></span>
+          <span>Last snapshot: <strong>${escapeHtml(meta.updatedAt.slice(0, 10))}</strong></span>
+          <span>${isMobile ? 'OVR Scale: 108–124' : 'OVR Scale: 83–95'}</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="create-room" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>${isMobile ? 'Create an FC Mobile Auction Room' : 'Create an EA FC 27 Auction Room'}</h2>
+          <p>Share the generated 6-character code with friends or launch instantly against AI bots.</p>
+        </div>
+        <div id="lobby-root" data-default-mode="${mode}">
+          <div class="lobby-skeleton">Loading ${isMobile ? 'FC Mobile' : 'EA FC 27'} auction creator…</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="custom-pool" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built-In ${isMobile ? 'FC Mobile' : 'EA FC 27'} Player Pools</h2>
+          <p>Balanced across GK, DEF, MID, and ATT so every manager can complete a starting XI.</p>
+        </div>
+        <div class="pool-grid">${renderPoolCards(mode)}</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container narrow">
+        <div class="section-head">
+          <h2>${isMobile ? 'FC Mobile Auction FAQ' : 'EA FC 27 Auction FAQ'}</h2>
+        </div>
+        <div class="faq-list">${renderFaqList(faqs)}</div>
+        <div class="inline-cta">
+          <span>Looking for the other mode?</span>
+          <a href="${isMobile ? '/fc-27' : '/fc-mobile'}" class="btn btn-secondary btn-sm">
+            Switch to ${isMobile ? 'EA FC 27' : 'FC Mobile'} →
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>`;
+
+  return renderPageShell({
+    title: isMobile
+      ? 'FC Mobile Auction Simulator (Season 27) — Live Multiplayer | OutbidFC'
+      : 'EA FC 27 Player Auction Game — Pazjor-Style Live Bidding | OutbidFC',
+    description: isMobile
+      ? 'Host live FC Mobile Season 27 player auctions with high-OVR 108–124 promo cards, Icons, mystery reveals, steal tokens, chaos events, and custom CSV pool import.'
+      : 'Play free EA FC 27 multiplayer player auctions with World Cup, UCL & Icons pools. Includes Pazjor-style mystery cards, steal tokens, transfer bans, and OBS mode.',
+    canonicalUrl: `${origin}${path}`,
+    origin,
+    activeNav: mode,
+    scripts: ['/assets/lobby.js'],
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: isMobile ? 'FC Mobile' : 'EA FC 27',
+            item: `${origin}${path}`,
+          },
+        ],
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+    ],
+    content,
+  });
+}
+
+export function renderRoomPage(origin: string, code: string): string {
+  const safeCode = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const content = `
+  <div id="room-root" data-room-code="${escapeHtml(safeCode)}">
+    <div class="room-loading">
+      <div class="spinner"></div>
+      <p>Connecting to live auction room <strong>${escapeHtml(safeCode)}</strong>…</p>
+    </div>
+  </div>`;
+
+  return renderPageShell({
+    title: `Room ${safeCode} — Live Auction | OutbidFC`,
+    description: `Live multiplayer OutbidFC auction room ${safeCode}.`,
+    canonicalUrl: `${origin}/room/${safeCode}`,
+    origin,
+    noIndex: true,
+    minimalChrome: true,
+    bodyClass: 'room-body',
+    scripts: ['/assets/room.js'],
+    content,
+  });
+}
+
+export function renderBlogIndexPage(origin: string): string {
+  const cards = BLOG_POSTS.map(
+    (post) => `
+    <a href="/blog/${escapeHtml(post.slug)}" class="surface-card blog-card">
+      <div class="blog-card-meta">
+        <span class="pill pill-emerald">${escapeHtml(post.category)}</span>
+        <span class="mono-muted">${escapeHtml(post.readTime)}</span>
+      </div>
+      <h2 class="card-title">${escapeHtml(post.title)}</h2>
+      <p class="card-desc">${escapeHtml(post.description)}</p>
+      <div class="blog-card-foot">
+        <span class="mono-muted">${escapeHtml(post.updatedAt)}</span>
+        <span class="read-more">Read article →</span>
+      </div>
+    </a>`,
+  ).join('');
+
+  const content = `
+  <main class="section">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <span>Guides</span>
+      </nav>
+      <div class="section-head">
+        <h1 class="page-h1">FC Mobile &amp; FC 27 Auction Guides</h1>
+        <p>Tactics, Thursday reset schedules, Pazjor-style creator setups, and OBS overlay walkthroughs.</p>
+      </div>
+      <div class="blog-grid">${cards}</div>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'FC Mobile & EA FC 27 Auction Guides & Strategy Blog | OutbidFC',
+    description:
+      'Guides on hosting FC Mobile Season 27 player auctions, Pazjor-style FC 27 auction rules, Thursday 6 AM PKT resets, bidding strategies, and OBS overlays.',
+    canonicalUrl: `${origin}/blog`,
+    origin,
+    activeNav: 'blog',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+        ],
+      },
+    ],
+    content,
+  });
+}
+
+export function renderBlogPostPage(origin: string, slug: string): string | null {
+  const post = getBlogPost(slug);
+  if (!post) return null;
+
+  const sectionsHtml = post.sections
+    .map(
+      (sec) => `
+    <section class="article-section">
+      <h2>${escapeHtml(sec.heading)}</h2>
+      ${sec.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+      ${
+        sec.bullets
+          ? `<ul>${sec.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+          : ''
+      }
+    </section>`,
+    )
+    .join('');
+
+  const otherPosts = BLOG_POSTS.filter((p) => p.slug !== slug)
+    .slice(0, 2)
+    .map(
+      (p) => `
+    <a href="/blog/${escapeHtml(p.slug)}" class="surface-card blog-card">
+      <div class="blog-card-meta">
+        <span class="pill pill-emerald">${escapeHtml(p.category)}</span>
+        <span class="mono-muted">${escapeHtml(p.readTime)}</span>
+      </div>
+      <h3 class="card-title">${escapeHtml(p.title)}</h3>
+      <span class="read-more">Read next →</span>
+    </a>`,
+    )
+    .join('');
+
+  const content = `
+  <main class="section">
+    <div class="container narrow">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <a href="/blog">Guides</a> <span>/</span> <span>${escapeHtml(post.category)}</span>
+      </nav>
+      <article class="article-shell">
+        <div class="blog-card-meta">
+          <span class="pill pill-emerald">${escapeHtml(post.category)}</span>
+          <span class="mono-muted">${escapeHtml(post.readTime)}</span>
+          <span class="mono-muted">Updated ${escapeHtml(post.updatedAt)}</span>
+        </div>
+        <h1 class="article-title">${escapeHtml(post.title)}</h1>
+        <p class="article-lead">${escapeHtml(post.description)}</p>
+        ${sectionsHtml}
+        <section class="article-section">
+          <h2>Frequently Asked Questions</h2>
+          <div class="faq-list">${renderFaqList(post.faqs)}</div>
+        </section>
+        <div class="article-cta">
+          <div>
+            <h3>Ready to try it live?</h3>
+            <p>Open a free multiplayer auction room with friends or AI bots—no signup needed.</p>
+          </div>
+          <div class="cta-row">
+            <a href="/fc-mobile" class="btn btn-primary btn-sm">Launch FC Mobile</a>
+            <a href="/fc-27" class="btn btn-secondary btn-sm">Launch FC 27</a>
+          </div>
+        </div>
+      </article>
+      <div class="related-block">
+        <h3>More Guides</h3>
+        <div class="blog-grid blog-grid-2">${otherPosts}</div>
+      </div>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: `${post.title} | OutbidFC`,
+    description: post.description,
+    canonicalUrl: `${origin}/blog/${post.slug}`,
+    origin,
+    activeNav: 'blog',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: post.title,
+        description: post.description,
+        datePublished: post.publishedAt,
+        dateModified: post.updatedAt,
+        author: { '@type': 'Organization', name: 'OutbidFC' },
+        publisher: { '@type': 'Organization', name: 'OutbidFC' },
+        mainEntityOfPage: `${origin}/blog/${post.slug}`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: post.faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+    ],
+    content,
+  });
+}
+
+export function renderProPage(origin: string, checkoutUrl: string): string {
+  const hasCheckout = checkoutUrl.trim().startsWith('http');
+  const ctaHtml = hasCheckout
+    ? `<a href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg">Upgrade to Creator Pro</a>`
+    : `<a href="mailto:hello@outbidfc.com?subject=OutbidFC%20Creator%20Pro%20Early%20Access" class="btn btn-primary btn-lg">Request Creator Pro Access</a>`;
+
+  const content = `
+  <main class="section">
+    <div class="container">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span>/</span> <span>Creator Pro</span>
+      </nav>
+      <div class="section-head center">
+        <span class="pill pill-amber">Hybrid Creator Model</span>
+        <h1 class="page-h1">Free for Every Player. Built for Creators &amp; Leagues.</h1>
+        <p class="hero-subtitle mx-auto">
+          OutbidFC stays 100% free and ad-free inside live auctions. Creators and Discord league organizers can unlock branded broadcast overlays and custom tournament presets.
+        </p>
+      </div>
+
+      <div class="pricing-grid">
+        <div class="surface-card pricing-card">
+          <div class="pricing-tier">Community</div>
+          <div class="pricing-price">$0<span>/forever</span></div>
+          <p class="card-desc">Everything friends and leagues need to run epic FC Mobile &amp; FC 27 auctions.</p>
+          <ul class="pricing-list">
+            <li>✓ Unlimited live rooms (up to 8 managers)</li>
+            <li>✓ Both /fc-mobile &amp; /fc-27 modes</li>
+            <li>✓ Mystery Cards, Steals &amp; Chaos Events</li>
+            <li>✓ AI Bot Managers (0–3) for solo play</li>
+            <li>✓ Custom CSV/JSON pool importer</li>
+            <li>✓ OBS Clean Mode (subtle OutbidFC watermark)</li>
+          </ul>
+          <a href="/fc-mobile#create-room" class="btn btn-secondary btn-block">Play Free Now</a>
+        </div>
+
+        <div class="surface-card pricing-card pricing-card-pro">
+          <div class="pricing-badge">Most Popular for YouTubers</div>
+          <div class="pricing-tier">Creator Pro</div>
+          <div class="pricing-price">$9<span>/month</span></div>
+          <p class="card-desc">Turn your auctions into a custom-branded broadcast show in minutes.</p>
+          <ul class="pricing-list">
+            <li>✓ Everything in Community Free</li>
+            <li>✓ Remove OutbidFC watermark in OBS Mode</li>
+            <li>✓ Custom channel/league name &amp; brand accent</li>
+            <li>✓ Save unlimited custom pools &amp; rule presets</li>
+            <li>✓ High-res summary &amp; thumbnail card export</li>
+            <li>✓ Priority Thursday promo pack updates</li>
+          </ul>
+          ${ctaHtml}
+          <p class="pricing-note">
+            Supports international cards via Merchant of Record (Lemon Squeezy / Paddle / Ko-fi). Local JazzCash / Easypaisa bank transfer available for custom PK/South Asian league packages.
+          </p>
+        </div>
+
+        <div class="surface-card pricing-card">
+          <div class="pricing-tier">Custom Event Setup</div>
+          <div class="pricing-price">$49<span> one-time</span></div>
+          <p class="card-desc">Bespoke tournament branding for big YouTube collaborations or Discord seasons.</p>
+          <ul class="pricing-list">
+            <li>✓ Custom theme &amp; tournament header</li>
+            <li>✓ Pre-loaded league roster &amp; ratings JSON</li>
+            <li>✓ Sponsor logo placement on OBS stage</li>
+            <li>✓ Dedicated setup walkthrough</li>
+          </ul>
+          <a href="mailto:hello@outbidfc.com?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-block">Book Custom Setup</a>
+        </div>
+      </div>
+
+      <div class="surface-card legal-box">
+        <h3>Payment &amp; Fan-Project Notice</h3>
+        <p>
+          OutbidFC sells original auction software, real-time room infrastructure, and broadcast overlay tooling—not EA Sports copyrighted assets, virtual coins, or game items.
+        </p>
+      </div>
+    </div>
+  </main>`;
+
+  return renderPageShell({
+    title: 'Creator Pro & Custom OBS Auction Branding | OutbidFC',
+    description:
+      'OutbidFC is free for players forever. Upgrade to Creator Pro for watermark-free OBS overlays, custom channel branding, and bespoke league auction setups.',
+    canonicalUrl: `${origin}/pro`,
+    origin,
+    activeNav: 'pro',
+    content,
+  });
+}
+
+export function renderSitemapXml(origin: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls: Array<{ loc: string; priority: string; freq: string }> = [
+    { loc: `${origin}/`, priority: '1.0', freq: 'daily' },
+    { loc: `${origin}/fc-mobile`, priority: '0.95', freq: 'daily' },
+    { loc: `${origin}/fc-27`, priority: '0.95', freq: 'weekly' },
+    { loc: `${origin}/blog`, priority: '0.85', freq: 'weekly' },
+    { loc: `${origin}/pro`, priority: '0.75', freq: 'monthly' },
+    ...BLOG_POSTS.map((p) => ({
+      loc: `${origin}/blog/${p.slug}`,
+      priority: '0.8',
+      freq: 'monthly',
+    })),
+  ];
+  const entries = urls
+    .map(
+      (u) => `  <url>
+    <loc>${escapeHtml(u.loc)}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${u.freq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`,
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries}
+</urlset>`;
+}
+
+export function renderRobotsTxt(origin: string): string {
+  return `User-agent: *
+Allow: /
+Disallow: /room/
+Disallow: /api/
+
+Sitemap: ${origin}/sitemap.xml
+`;
+}

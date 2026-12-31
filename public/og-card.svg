@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#070a0f"/>
+      <stop offset="100%" stop-color="#06221c"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g opacity="0.12" stroke="#10b981" fill="none" stroke-width="2">
+    <rect x="60" y="60" width="1080" height="510" rx="28"/>
+    <line x1="600" y1="60" x2="600" y2="570"/>
+    <circle cx="600" cy="315" r="105"/>
+  </g>
+  <rect x="92" y="96" width="210" height="42" rx="21" fill="rgba(16,185,129,0.14)" stroke="#10b981" stroke-width="1.5"/>
+  <text x="197" y="124" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#34d399" text-anchor="middle">LIVE AUCTION ARENA</text>
+  <text x="92" y="255" font-family="Space Grotesk, Arial, sans-serif" font-size="94" font-weight="800" fill="#f8fafc">Outbid<tspan fill="url(#emerald)">FC</tspan></text>
+  <text x="92" y="330" font-family="Inter, Arial, sans-serif" font-size="34" fill="#cbd5e1">Live Multiplayer Football Player Auctions</text>
+  <text x="92" y="382" font-family="Inter, Arial, sans-serif" font-size="26" fill="#94a3b8">FC Mobile Season 27 &amp; EA FC 27 • Mystery Cards • Steals • Chaos Events</text>
+  <g transform="translate(92, 448)">
+    <rect width="190" height="54" rx="12" fill="#10b981"/>
+    <text x="95" y="35" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#04130d" text-anchor="middle">/fc-mobile</text>
+    <rect x="210" width="150" height="54" rx="12" fill="#151d2a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="285" y="35" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#38bdf8" text-anchor="middle">/fc-27</text>
+    <rect x="380" width="210" height="54" rx="12" fill="#151d2a" stroke="#f59e0b" stroke-width="2"/>
+    <text x="485" y="35" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#f59e0b" text-anchor="middle">OBS Ready</text>
+  </g>
+</svg>

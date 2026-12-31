@@ -1,0 +1,150 @@
+export function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export interface SeoShellOptions {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  origin: string;
+  activeNav?: 'home' | 'fc-mobile' | 'fc-27' | 'blog' | 'pro';
+  noIndex?: boolean;
+  jsonLd?: Array<Record<string, unknown>>;
+  scripts?: string[];
+  bodyClass?: string;
+  minimalChrome?: boolean;
+  content: string;
+}
+
+export function renderPageShell(opts: SeoShellOptions): string {
+  const ogImage = `${opts.origin}/og-card.svg`;
+  const robots = opts.noIndex ? 'noindex, nofollow' : 'index, follow';
+  const ldTags = (opts.jsonLd ?? [])
+    .map(
+      (obj) =>
+        `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`,
+    )
+    .join('\n  ');
+  const scriptTags = (opts.scripts ?? [])
+    .map((src) => `<script type="module" src="${escapeHtml(src)}"></script>`)
+    .join('\n  ');
+
+  const navLink = (
+    href: string,
+    label: string,
+    key: NonNullable<SeoShellOptions['activeNav']>,
+  ) => {
+    const active = opts.activeNav === key;
+    return `<a href="${href}" class="nav-link ${active ? 'nav-link-active' : ''}">${label}</a>`;
+  };
+
+  const headerHtml = opts.minimalChrome
+    ? ''
+    : `
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-mark" aria-label="OutbidFC Home">
+        <span class="brand-shield" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+            <path d="M32 8L52 16V31C52 44 43 52 32 56C21 52 12 44 12 31V16L32 8Z" stroke="url(#gradHeader)" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M23 36L39 20M31 20H39V28" stroke="#F59E0B" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="gradHeader" x1="12" y1="8" x2="52" y2="56">
+                <stop stop-color="#10B981"/><stop offset="1" stop-color="#38BDF8"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">Outbid<span class="brand-accent">FC</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        ${navLink('/fc-mobile', 'FC Mobile', 'fc-mobile')}
+        ${navLink('/fc-27', 'EA FC 27', 'fc-27')}
+        ${navLink('/blog', 'Guides', 'blog')}
+        ${navLink('/pro', 'Creator Pro', 'pro')}
+      </nav>
+      <div class="header-cta">
+        <a href="/fc-mobile#create-room" class="btn btn-primary btn-sm">Launch Room</a>
+      </div>
+    </div>
+  </header>`;
+
+  const footerHtml = opts.minimalChrome
+    ? ''
+    : `
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="brand-text footer-brand">Outbid<span class="brand-accent">FC</span></div>
+        <p class="footer-note">
+          Real-time multiplayer football player auction platform built for FC Mobile Season 27 &amp; EA FC 27 creators, leagues, and friends.
+        </p>
+        <p class="footer-disclaimer">
+          Unofficial fan-made project. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc. Original card graphics only.
+        </p>
+      </div>
+      <div>
+        <h3 class="footer-heading">Auction Modes</h3>
+        <ul class="footer-links">
+          <li><a href="/fc-mobile">FC Mobile Season 27</a></li>
+          <li><a href="/fc-27">EA FC 27 Auctions</a></li>
+          <li><a href="/fc-27#create-room">Pazjor Chaos Preset</a></li>
+          <li><a href="/fc-mobile#custom-pool">Custom CSV/JSON Pool</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="footer-heading">Guides &amp; Creators</h3>
+        <ul class="footer-links">
+          <li><a href="/blog">All Strategy Guides</a></li>
+          <li><a href="/blog/how-to-host-fc-mobile-player-auction">FC Mobile Hosting Guide</a></li>
+          <li><a href="/blog/pazjor-style-fc-27-auction-rules-guide">FC 27 Auction Rules</a></li>
+          <li><a href="/pro">Creator Pro &amp; OBS Mode</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© ${new Date().getUTCFullYear()} OutbidFC</span>
+      <a href="/sitemap.xml">Sitemap</a>
+    </div>
+  </footer>`;
+
+  return `<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(opts.title)}</title>
+  <meta name="description" content="${escapeHtml(opts.description)}" />
+  <meta name="robots" content="${robots}" />
+  <link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="OutbidFC" />
+  <meta property="og:title" content="${escapeHtml(opts.title)}" />
+  <meta property="og:description" content="${escapeHtml(opts.description)}" />
+  <meta property="og:url" content="${escapeHtml(opts.canonicalUrl)}" />
+  <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${escapeHtml(opts.title)}" />
+  <meta name="twitter:description" content="${escapeHtml(opts.description)}" />
+  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
+  <meta name="theme-color" content="#070A0F" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/styles.css" />
+  ${ldTags}
+</head>
+<body class="${escapeHtml(opts.bodyClass ?? 'page-body')}">
+  ${headerHtml}
+  ${opts.content}
+  ${footerHtml}
+  ${scriptTags}
+</body>
+</html>`;
+}

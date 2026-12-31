@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { getAllPools, getPoolsByMode } from '../src/data/pools';
+import {
+  computeMaxBid,
+  findOpenSlot,
+  getDealRating,
+  getSlotsForFormation,
+} from '../src/shared/formations';
+import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
+import type { ManagerState } from '../src/shared/types';
+
+describe('OutbidFC player pools', () => {
+  it('loads valid FC Mobile and FC 27 pools with balanced positions and unique IDs', () => {
+    const fcm = getPoolsByMode('fc-mobile');
+    const fc27 = getPoolsByMode('fc-27');
+    expect(fcm.length).toBeGreaterThanOrEqual(3);
+    expect(fc27.length).toBeGreaterThanOrEqual(3);
+
+    for (const pool of getAllPools()) {
+      const seen = new Set<string>();
+      const counts = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
+      for (const p of pool.players) {
+        expect(seen.has(p.id)).toBe(false);
+        seen.add(p.id);
+        expect(p.ovr).toBeGreaterThanOrEqual(40);
+        expect(p.ovr).toBeLessThanOrEqual(130);
+        expect(p.baseValue).toBeGreaterThan(0);
+        counts[p.posGroup] += 1;
+      }
+      expect(counts.GK).toBeGreaterThanOrEqual(4);
+      expect(counts.DEF).toBeGreaterThanOrEqual(8);
+      expect(counts.MID).toBeGreaterThanOrEqual(8);
+      expect(counts.ATT).toBeGreaterThanOrEqual(8);
+    }
+  });
+});
+
+describe('Formation & bidding math', () => {
+  it('defines 11 slots for each formation', () => {
+    for (const key of ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2'] as const) {
+      expect(getSlotsForFormation(key)).toHaveLength(11);
+    }
+  });
+
+  it('protects minimum reserve per remaining slot', () => {
+    // 0 players bought -> 11 open slots -> reserve 10 * $5M = $50M -> max bid = $150M
+    expect(computeMaxBid(200, [], '4-3-3', 5)).toBe(150);
+  });
+
+  it('matches exact position group before flex slot', () => {
+    const slot = findOpenSlot([], '4-3-3', 'GK', true);
+    expect(slot?.label).toBe('GK');
+  });
+
+  it('grades deal values accurately', () => {
+    expect(getDealRating(20, 40)).toBe('STEAL');
+    expect(getDealRating(36, 40)).toBe('GREAT');
+    expect(getDealRating(42, 40)).toBe('FAIR');
+    expect(getDealRating(50, 40)).toBe('OVERPAY');
+    expect(getDealRating(65, 40)).toBe('MASSIVE_OVERPAY');
+  });
+});
+
+describe('Custom pool parser', () => {
+  it('parses CSV player lists cleanly', () => {
+    const csv = `Name,Pos,OVR,Program,Club,Nation,Price
+Mbappe,ST,123,TOTY,Real Madrid,France,47
+Yashin,GK,123,Icon,Icons,USSR,36
+Pedri,CM,120,UCL,Barcelona,Spain,31
+Maldini,CB,124,Icon,Icons,Italy,42`;
+    const result = parseCustomPlayers(csv);
+    expect(result.error).toBeUndefined();
+    expect(result.players).toHaveLength(4);
+    expect(result.players[1].posGroup).toBe('GK');
+  });
+
+  it('rejects invalid tiny inputs', () => {
+    const res = parseCustomPlayers('OnlyOne,ST,90,Gold,Club,Nation,20');
+    expect(res.error).toBeDefined();
+  });
+});
+
+describe('Tournament simulator', () => {
+  it('produces deterministic champion and standings', () => {
+    const sampleCard = getAllPools()[0].players[0];
+    const managers: ManagerState[] = [
+      {
+        id: 'm1',
+        name: 'Ali',
+        color: '#10b981',
+        isHost: true,
+        isBot: false,
+        ready: true,
+        connected: true,
+        budget: 40,
+        startingBudget: 200,
+        stealTokens: 1,
+        transferBanLots: 0,
+        totalSpent: 20,
+        passedLotNumber: null,
+        squad: [
+          { slotIndex: 0, slotLabel: 'GK', card: sampleCard, paid: 20, deal: 'STEAL', stolen: false, lotNumber: 1 },
+        ],
+      },
+      {
+        id: 'm2',
+        name: 'ScoutBot',
+        color: '#38bdf8',
+        isHost: false,
+        isBot: true,
+        ready: true,
+        connected: true,
+        budget: 10,
+        startingBudget: 200,
+        stealTokens: 0,
+        transferBanLots: 0,
+        totalSpent: 55,
+        passedLotNumber: null,
+        squad: [
+          { slotIndex: 0, slotLabel: 'GK', card: sampleCard, paid: 55, deal: 'MASSIVE_OVERPAY', stolen: false, lotNumber: 2 },
+        ],
+      },
+    ];
+    const a = simulateAuctionSummary('ABC123', managers);
+    const b = simulateAuctionSummary('ABC123', managers);
+    expect(a.championId).toBe(b.championId);
+    expect(a.bestBargain?.managerName).toBe('Ali');
+    expect(a.biggestOverpay?.managerName).toBe('ScoutBot');
+  });
+});

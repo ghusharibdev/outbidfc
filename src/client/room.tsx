@@ -1,0 +1,1126 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+import { PlayerCardView } from './components/PlayerCard';
+import { PitchBoard } from './components/PitchBoard';
+import { sounds } from './audio';
+import {
+  computeMaxBid,
+  findOpenSlot,
+  formatMoney,
+  getDealLabel,
+  getDealRating,
+} from '../shared/formations';
+import type {
+  ClientWsMessage,
+  PlayerCard,
+  PublicRoomState,
+  ServerWsMessage,
+} from '../shared/types';
+
+interface StoredAuth {
+  managerId: string;
+  token: string;
+  name: string;
+}
+
+const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
+  const qs = useMemo(() => new URLSearchParams(window.location.search), []);
+  const [obsMode, setObsMode] = useState(qs.get('obs') === '1');
+  const [muted, setMuted] = useState(false);
+  const [brandName, setBrandName] = useState('');
+  const [hideWatermark, setHideWatermark] = useState(false);
+
+  const [room, setRoom] = useState<PublicRoomState | null>(null);
+  const [myId, setMyId] = useState<string | null>(null);
+  const [isSpectator, setIsSpectator] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [joinName, setJoinName] = useState(qs.get('name') ?? '');
+  const [needsJoinPrompt, setNeedsJoinPrompt] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [nowMs, setNowMs] = useState(Date.now());
+  const [mobileTab, setMobileTab] = useState<'stage' | 'pitch' | 'rivals'>('stage');
+  const [selectedRivalId, setSelectedRivalId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const prevPhaseRef = useRef<string | null>(null);
+  const prevBidRef = useRef<number>(0);
+  const prevSecRef = useRef<number>(99);
+
+  const authKey = `outbidfc_auth_${roomCode}`;
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  }, []);
+
+  const sendMsg = useCallback((msg: ClientWsMessage) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  }, []);
+
+  // Local smooth countdown ticker
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 120);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Sound effects on state transitions
+  useEffect(() => {
+    sounds.muted = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    if (!room) return;
+    if (room.phase !== prevPhaseRef.current) {
+      if (room.phase === 'reveal' && room.activeLot?.stolenById) sounds.steal();
+      else if (room.phase === 'reveal') sounds.sold();
+      else if (room.phase === 'event') sounds.chaos();
+      prevPhaseRef.current = room.phase;
+    }
+    const currBid = room.activeLot?.currentBid ?? 0;
+    if (room.phase === 'bidding' && currBid > prevBidRef.current && room.activeLot?.highestBidderId) {
+      sounds.bid();
+    }
+    prevBidRef.current = currBid;
+  }, [room]);
+
+  useEffect(() => {
+    if (!room?.phaseEndsAt || room.phase !== 'bidding') return;
+    const sec = Math.ceil((room.phaseEndsAt - nowMs) / 1000);
+    if (sec <= 3 && sec >= 1 && sec !== prevSecRef.current) {
+      sounds.tick();
+      prevSecRef.current = sec;
+    }
+  }, [nowMs, room?.phaseEndsAt, room?.phase]);
+
+  // WebSocket connect + reconnect
+  useEffect(() => {
+    let closedByUnmount = false;
+    let retryTimer: number | null = null;
+
+    const connect = () => {
+      if (closedByUnmount) return;
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/api/rooms/${roomCode}/ws`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setConnected(true);
+        const savedRaw = localStorage.getItem(authKey);
+        if (qs.get('obs') === '1') {
+          ws.send(JSON.stringify({ type: 'join', name: 'OBS View', spectate: true }));
+          return;
+        }
+        if (savedRaw) {
+          try {
+            const auth = JSON.parse(savedRaw) as StoredAuth;
+            ws.send(
+              JSON.stringify({
+                type: 'join',
+                name: auth.name,
+                managerId: auth.managerId,
+                token: auth.token,
+              }),
+            );
+            return;
+          } catch {
+            // Fall through
+          }
+        }
+        const qsName = qs.get('name');
+        if (qsName) {
+          ws.send(JSON.stringify({ type: 'join', name: qsName }));
+        } else {
+          setNeedsJoinPrompt(true);
+        }
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data as string) as ServerWsMessage;
+          if (msg.type === 'welcome') {
+            setRoom(msg.state);
+            setMyId(msg.managerId);
+            setIsSpectator(msg.isSpectator);
+            if (msg.managerId && msg.token) {
+              setNeedsJoinPrompt(false);
+              const existing = msg.state.managers.find((m) => m.id === msg.managerId);
+              localStorage.setItem(
+                authKey,
+                JSON.stringify({
+                  managerId: msg.managerId,
+                  token: msg.token,
+                  name: existing?.name ?? joinName ?? 'Manager',
+                }),
+              );
+            }
+          } else if (msg.type === 'state') {
+            setRoom(msg.state);
+          } else if (msg.type === 'error') {
+            showToast(msg.message);
+          }
+        } catch {
+          // Ignore malformed message
+        }
+      };
+
+      ws.onclose = () => {
+        setConnected(false);
+        if (!closedByUnmount) {
+          retryTimer = window.setTimeout(connect, 1800);
+        }
+      };
+    };
+
+    connect();
+    return () => {
+      closedByUnmount = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      wsRef.current?.close();
+    };
+  }, [roomCode, authKey, qs, showToast]);
+
+  const me = useMemo(
+    () => room?.managers.find((m) => m.id === myId) ?? null,
+    [room, myId],
+  );
+  const rivals = useMemo(
+    () => room?.managers.filter((m) => m.id !== myId) ?? [],
+    [room, myId],
+  );
+  const isHost = Boolean(me?.isHost);
+
+  const timeLeftMs = room?.phaseEndsAt ? Math.max(0, room.phaseEndsAt - nowMs) : 0;
+  const totalPhaseMs =
+    room?.phase === 'steal'
+      ? 6500
+      : room?.phase === 'event'
+        ? 3600
+        : room?.phase === 'reveal'
+          ? 3200
+          : (room?.config.bidTimerSec ?? 12) * 1000;
+  const timerPct = Math.min(100, Math.max(0, (timeLeftMs / Math.max(1, totalPhaseMs)) * 100));
+  const timerColor = timerPct > 45 ? '#10b981' : timerPct > 22 ? '#f59e0b' : '#f43f5e';
+
+  const copyInvite = () => {
+    const url = `${window.location.origin}/room/${roomCode}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const copySummary = () => {
+    if (!room?.summary) return;
+    const lines = [
+      `OutbidFC Auction Summary — Room ${room.code}`,
+      `Champion: ${room.summary.championName}`,
+      ...room.summary.standings.map(
+        (s, idx) =>
+          `#${idx + 1} ${s.name}: ${s.points} pts | ${s.avgOvr} OVR | ${s.wins}W-${s.draws}D-${s.losses}L | Left ${formatMoney(s.budgetLeft)}`,
+      ),
+      `${window.location.origin}/${room.config.mode}`,
+    ];
+    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
+    showToast('Summary copied to clipboard!');
+  };
+
+  if (!room) {
+    return (
+      <div className="room-loading">
+        <div className="spinner" />
+        <p>Connecting to room <strong>{roomCode}</strong>…</p>
+      </div>
+    );
+  }
+
+  const activeLot = room.activeLot;
+  const minNextBid = activeLot
+    ? activeLot.highestBidderId === null
+      ? activeLot.openingBid
+      : activeLot.currentBid + room.config.bidIncrement
+    : 0;
+  const myMaxBid = me
+    ? computeMaxBid(me.budget, me.squad, room.config.formation, room.config.minReservePerSlot)
+    : 0;
+  const canBidSlot = Boolean(
+    me &&
+      activeLot &&
+      findOpenSlot(me.squad, room.config.formation, activeLot.card.posGroup, true),
+  );
+  const canSteal = Boolean(
+    me &&
+      activeLot &&
+      room.phase === 'steal' &&
+      me.stealTokens > 0 &&
+      me.transferBanLots === 0 &&
+      activeLot.originalWinnerId !== me.id &&
+      (activeLot.stealPrice ?? 9999) <= myMaxBid &&
+      canBidSlot,
+  );
+
+  const revealedBaseValue =
+    activeLot && activeLot.revealed && 'baseValue' in activeLot.card
+      ? (activeLot.card as PlayerCard).baseValue
+      : null;
+  const liveDeal =
+    revealedBaseValue !== null && activeLot
+      ? getDealRating(activeLot.currentBid, revealedBaseValue)
+      : null;
+
+  return (
+    <div className={obsMode ? 'obs-mode' : ''}>
+      {/* Top Broadcast Bar */}
+      <header className="room-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <a href="/" className="brand-text obs-hide" style={{ fontSize: '1.05rem' }}>
+            Outbid<span className="brand-accent">FC</span>
+          </a>
+          <span className={`pill ${room.config.mode === 'fc-mobile' ? 'pill-cyan' : 'pill-amber'}`}>
+            {room.config.mode === 'fc-mobile' ? 'FC Mobile' : 'EA FC 27'}
+          </span>
+          <span className="tabular" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+            {room.config.poolName}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm tabular obs-hide"
+            onClick={copyInvite}
+            style={{ padding: '4px 10px' }}
+          >
+            {copied ? '✓ Copied link' : `Code: ${room.code}`}
+          </button>
+          <span style={{ fontSize: '0.78rem', color: connected ? '#34d399' : '#fbbf24' }}>
+            {connected ? '● Live' : '● Reconnecting…'}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="mono-muted">
+            Lot {room.lotIndex}/{room.totalDeck}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm obs-hide"
+            onClick={() => setMuted((m) => !m)}
+            style={{ padding: '5px 10px' }}
+          >
+            {muted ? '🔇 Muted' : '🔊 SFX'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${obsMode ? 'btn-amber' : 'btn-secondary'}`}
+            onClick={() => setObsMode((o) => !o)}
+            style={{ padding: '5px 10px' }}
+          >
+            {obsMode ? 'Exit OBS Mode' : 'OBS Clean'}
+          </button>
+          {isHost && room.phase !== 'lobby' && room.phase !== 'finished' && (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm obs-hide"
+                onClick={() => sendMsg({ type: 'pauseToggle' })}
+                style={{ padding: '5px 10px' }}
+              >
+                {room.phase === 'paused' ? 'Resume' : 'Pause'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm obs-hide"
+                onClick={() => sendMsg({ type: 'finishEarly' })}
+                style={{ padding: '5px 10px' }}
+              >
+                Finish
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* Subtle Toast */}
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 72,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 60,
+            background: '#1e293b',
+            border: '1px solid rgba(255,255,255,0.2)',
+            padding: '10px 18px',
+            borderRadius: 12,
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.6)',
+          }}
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* Join Modal for New Visitors */}
+      {needsJoinPrompt && !isSpectator && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 70,
+            background: 'rgba(5,7,11,0.88)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div className="surface-card" style={{ width: '100%', maxWidth: 400 }}>
+            <h2 style={{ fontSize: '1.35rem', marginBottom: 6 }}>Join Room {roomCode}</h2>
+            <p className="card-desc" style={{ marginBottom: 16 }}>
+              {room.phase === 'lobby'
+                ? 'Pick a manager name to bid, or watch as a spectator.'
+                : 'Auction is already live — join as a spectator to watch!'}
+            </p>
+            <input
+              className="input"
+              placeholder="Your nickname"
+              value={joinName}
+              onChange={(e) => setJoinName(e.target.value)}
+              maxLength={22}
+              style={{ marginBottom: 12 }}
+            />
+            <div style={{ display: 'flex', gap: 10 }}>
+              {room.phase === 'lobby' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-md"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    sendMsg({ type: 'join', name: joinName.trim() || 'Manager' });
+                    setNeedsJoinPrompt(false);
+                  }}
+                >
+                  Join as Manager
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-md"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  sendMsg({ type: 'join', name: joinName.trim() || 'Spectator', spectate: true });
+                  setNeedsJoinPrompt(false);
+                }}
+              >
+                Watch / OBS
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile View Switcher */}
+      <div
+        className="obs-hide"
+        style={{
+          display: 'none',
+          gap: 6,
+          padding: '10px 12px 0',
+        }}
+        id="mobile-tabs"
+      >
+        <button
+          type="button"
+          className={`btn btn-sm ${mobileTab === 'stage' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setMobileTab('stage')}
+        >
+          Stage
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${mobileTab === 'pitch' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setMobileTab('pitch')}
+        >
+          My Pitch ({me?.squad.length ?? 0}/11)
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${mobileTab === 'rivals' ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={() => setMobileTab('rivals')}
+        >
+          Rivals ({rivals.length})
+        </button>
+      </div>
+
+      {/* Main 3-Column Broadcast Arena */}
+      <main className="room-arena">
+        {/* Left Sidebar: My Pitch + Quick Rules */}
+        <aside
+          className="arena-panel"
+          style={{
+            display: mobileTab === 'rivals' ? 'none' : 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          {me ? (
+            <PitchBoard manager={me} formation={room.config.formation} highlight />
+          ) : room.managers[0] ? (
+            <PitchBoard manager={room.managers[0]} formation={room.config.formation} />
+          ) : null}
+
+          <div
+            style={{
+              padding: 12,
+              borderRadius: 12,
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid var(--border)',
+              fontSize: '0.78rem',
+              display: 'grid',
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-dim)' }}>Reserve Floor</span>
+              <span className="tabular">{formatMoney(room.config.minReservePerSlot)}/slot</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-dim)' }}>Max Safe Bid</span>
+              <span className="tabular" style={{ color: '#6ee7b7', fontWeight: 700 }}>
+                {me ? formatMoney(myMaxBid) : '—'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-dim)' }}>Mystery / Steals</span>
+              <span className="tabular">
+                {room.config.mysteryEnabled ? 'ON' : 'OFF'} · {room.config.stealTokens} tok
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-dim)' }}>Chaos Events</span>
+              <span className="tabular" style={{ color: room.config.chaos.enabled ? '#fcd34d' : '#94a3b8' }}>
+                {room.config.chaos.enabled ? room.config.chaos.frequency.toUpperCase() : 'OFF'}
+              </span>
+            </div>
+          </div>
+
+          {/* OBS Customizer preview (Creator Pro showcase) */}
+          <div
+            className="obs-hide"
+            style={{
+              padding: 12,
+              borderRadius: 12,
+              background: 'rgba(245,158,11,0.05)',
+              border: '1px solid rgba(245,158,11,0.2)',
+              fontSize: '0.78rem',
+              display: 'grid',
+              gap: 8,
+            }}
+          >
+            <strong style={{ color: '#fcd34d' }}>Broadcast Tag (Preview)</strong>
+            <input
+              className="input"
+              placeholder="Channel name (e.g. AliFC)"
+              value={brandName}
+              onChange={(e) => setBrandName(e.target.value)}
+              style={{ padding: '6px 9px', fontSize: '0.78rem' }}
+            />
+            <label className="toggle-chip" style={{ fontSize: '0.72rem', padding: '4px 8px' }}>
+              <input
+                type="checkbox"
+                checked={hideWatermark}
+                onChange={(e) => setHideWatermark(e.target.checked)}
+                style={{ display: 'none' }}
+              />
+              {hideWatermark ? '✓ Watermark Hidden (Pro)' : 'Hide Watermark (Pro)'}
+            </label>
+            <a href="/pro" style={{ color: '#38bdf8', fontWeight: 600 }}>
+              Unlock Creator Pro →
+            </a>
+          </div>
+        </aside>
+
+        {/* Center Stage */}
+        <section className="stage-panel">
+          {/* Dramatic Chaos Event Overlay */}
+          {room.phase === 'event' && room.activeEvent && (
+            <div className="chaos-banner">
+              <span className="pill pill-amber" style={{ marginBottom: 14 }}>
+                UNEXPECTED EVENT
+              </span>
+              <h2
+                style={{
+                  fontSize: 'clamp(1.9rem, 4vw, 2.8rem)',
+                  color: '#fde68a',
+                  marginBottom: 10,
+                }}
+              >
+                {room.activeEvent.title}
+              </h2>
+              <p style={{ maxWidth: 460, color: '#cbd5e1', fontSize: '1.06rem', margin: '0 0 20px' }}>
+                {room.activeEvent.description}
+              </p>
+              <div className="timer-track" style={{ maxWidth: 320 }}>
+                <div
+                  className="timer-fill"
+                  style={{ width: `${timerPct}%`, background: '#f59e0b' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* LOBBY VIEW */}
+          {room.phase === 'lobby' && (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                textAlign: 'center',
+                justifyContent: 'center',
+                flex: 1,
+                gap: 20,
+                padding: '20px 10px',
+              }}
+            >
+              <span className="pill pill-emerald">Waiting in Lobby</span>
+              <h1 style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.6rem)' }}>
+                Room <span className="text-gradient tabular">{room.code}</span>
+              </h1>
+              <p style={{ color: 'var(--text-muted)', maxWidth: 480, margin: 0 }}>
+                Share the code or invite URL with friends. {room.managers.length} managers ready
+                ({room.config.botCount} AI bot{room.config.botCount === 1 ? '' : 's'}).
+              </p>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                  gap: 10,
+                  width: '100%',
+                  maxWidth: 640,
+                }}
+              >
+                {room.managers.map((m) => (
+                  <div
+                    key={m.id}
+                    className="surface-card"
+                    style={{
+                      padding: 12,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 999,
+                          background: m.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          fontSize: '0.88rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {m.name}
+                      </span>
+                    </div>
+                    <span className="mono-muted" style={{ fontSize: '0.7rem' }}>
+                      {m.isHost ? 'HOST' : m.isBot ? 'AI' : 'READY'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button type="button" className="btn btn-secondary btn-lg" onClick={copyInvite}>
+                  {copied ? '✓ Invite Link Copied' : 'Copy Invite Link'}
+                </button>
+                {isHost && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-lg"
+                    onClick={() => sendMsg({ type: 'startAuction' })}
+                  >
+                    Start Live Auction →
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* LIVE BIDDING / STEAL / REVEAL / PAUSED */}
+          {activeLot && room.phase !== 'lobby' && room.phase !== 'finished' && (
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span
+                    className={`pill ${
+                      room.phase === 'steal'
+                        ? 'pill-rose'
+                        : room.phase === 'reveal'
+                          ? 'pill-amber'
+                          : room.phase === 'paused'
+                            ? 'pill-cyan'
+                            : 'pill-emerald'
+                    }`}
+                  >
+                    {room.phase === 'steal'
+                      ? '⚡ STEAL WINDOW'
+                      : room.phase === 'reveal'
+                        ? 'HAMMER DOWN'
+                        : room.phase === 'paused'
+                          ? 'PAUSED'
+                          : activeLot.isMystery
+                            ? 'MYSTERY LOT'
+                            : 'LIVE BIDDING'}
+                  </span>
+                  <span className="tabular" style={{ fontSize: '1.3rem', fontWeight: 700, color: timerColor }}>
+                    {room.phase === 'paused' ? '⏸' : `${(timeLeftMs / 1000).toFixed(1)}s`}
+                  </span>
+                </div>
+                <div className="timer-track">
+                  <div
+                    className="timer-fill"
+                    style={{ width: `${timerPct}%`, backgroundColor: timerColor }}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 16,
+                  margin: 'auto 0',
+                }}
+              >
+                <PlayerCardView
+                  card={activeLot.card}
+                  isDoubleValue={activeLot.isDoubleValue}
+                  isDiscounted={activeLot.isDiscounted}
+                />
+
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                    {room.phase === 'steal'
+                      ? `Steal Price (+15%)`
+                      : activeLot.highestBidderName
+                        ? `Highest Bid · ${activeLot.highestBidderName}`
+                        : 'Opening Bid'}
+                  </div>
+                  <div
+                    className="tabular"
+                    style={{
+                      fontSize: 'clamp(2.2rem, 5vw, 3.2rem)',
+                      fontWeight: 700,
+                      lineHeight: 1.05,
+                      color: room.phase === 'steal' ? '#fda4af' : '#f8fafc',
+                    }}
+                  >
+                    {formatMoney(
+                      room.phase === 'steal' && activeLot.stealPrice
+                        ? activeLot.stealPrice
+                        : activeLot.currentBid,
+                    )}
+                  </div>
+                  <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                    {activeLot.statusText}
+                  </div>
+
+                  {liveDeal && revealedBaseValue !== null && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '4px 12px',
+                        borderRadius: 999,
+                        background: 'rgba(255,255,255,0.06)',
+                        fontSize: '0.76rem',
+                        fontFamily: 'var(--font-mono)',
+                      }}
+                    >
+                      <span>Est. {formatMoney(revealedBaseValue)}</span>
+                      <span>·</span>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color:
+                            liveDeal === 'STEAL' || liveDeal === 'GREAT'
+                              ? '#34d399'
+                              : liveDeal === 'FAIR'
+                                ? '#7dd3fc'
+                                : '#fda4af',
+                        }}
+                      >
+                        {getDealLabel(liveDeal)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Action Controls */}
+              <div className="obs-hide" style={{ display: 'grid', gap: 10 }}>
+                {room.phase === 'steal' && (
+                  <button
+                    type="button"
+                    className="btn btn-steal btn-lg btn-block"
+                    disabled={!canSteal}
+                    onClick={() => sendMsg({ type: 'steal' })}
+                  >
+                    {canSteal
+                      ? `⚡ STEAL NOW for ${formatMoney(activeLot.stealPrice ?? 0)} (${me?.stealTokens} left)`
+                      : me?.id === activeLot.originalWinnerId
+                        ? 'Defending your win…'
+                        : 'Cannot steal this lot'}
+                  </button>
+                )}
+
+                {room.phase === 'bidding' && me && !isSpectator && (
+                  <>
+                    {me.transferBanLots > 0 ? (
+                      <div
+                        style={{
+                          textAlign: 'center',
+                          padding: 12,
+                          borderRadius: 12,
+                          background: 'rgba(244,63,94,0.14)',
+                          border: '1px solid rgba(244,63,94,0.35)',
+                          color: '#fda4af',
+                          fontWeight: 700,
+                        }}
+                      >
+                        🚫 TRANSFER BANNED ({me.transferBanLots} lot(s) remaining)
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                          gap: 8,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-md tabular"
+                          disabled={!canBidSlot || minNextBid > myMaxBid}
+                          onClick={() => sendMsg({ type: 'bid', amount: minNextBid })}
+                        >
+                          {formatMoney(minNextBid)}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-md tabular"
+                          disabled={!canBidSlot || minNextBid + room.config.bidIncrement > myMaxBid}
+                          onClick={() =>
+                            sendMsg({ type: 'bid', amount: minNextBid + room.config.bidIncrement })
+                          }
+                        >
+                          +{room.config.bidIncrement}M
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-md tabular"
+                          disabled={!canBidSlot || minNextBid + room.config.bidIncrement * 2 > myMaxBid}
+                          onClick={() =>
+                            sendMsg({
+                              type: 'bid',
+                              amount: minNextBid + room.config.bidIncrement * 2,
+                            })
+                          }
+                        >
+                          +{room.config.bidIncrement * 2}M
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-md"
+                          disabled={activeLot.highestBidderId === me.id}
+                          onClick={() => sendMsg({ type: 'pass' })}
+                        >
+                          Pass
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {isHost && (
+                  <div style={{ display: 'flex', justifyContent: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => sendMsg({ type: 'skipLot' })}
+                      style={{ fontSize: '0.76rem' }}
+                    >
+                      Host: Advance / Skip Lot »
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* FINISHED SUMMARY & TOURNAMENT SIM */}
+          {room.phase === 'finished' && room.summary && (
+            <div style={{ display: 'grid', gap: 18 }}>
+              <div style={{ textAlign: 'center', padding: '12px 0' }}>
+                <span className="pill pill-amber">🏆 Tournament Complete</span>
+                <h2 style={{ fontSize: 'clamp(1.8rem, 3.6vw, 2.6rem)', marginTop: 10 }}>
+                  Champion: <span className="text-gradient-gold">{room.summary.championName}</span>
+                </h2>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                {room.summary.bestBargain && (
+                  <div className="surface-card" style={{ padding: 14, borderColor: 'rgba(16,185,129,0.4)' }}>
+                    <div className="pill pill-emerald" style={{ marginBottom: 6 }}>Best Bargain</div>
+                    <div style={{ fontWeight: 700 }}>{room.summary.bestBargain.playerName}</div>
+                    <div className="mono-muted">
+                      {room.summary.bestBargain.managerName} paid {formatMoney(room.summary.bestBargain.paid)} (est. {formatMoney(room.summary.bestBargain.baseValue)})
+                    </div>
+                  </div>
+                )}
+                {room.summary.biggestOverpay && (
+                  <div className="surface-card" style={{ padding: 14, borderColor: 'rgba(244,63,94,0.4)' }}>
+                    <div className="pill pill-rose" style={{ marginBottom: 6 }}>Biggest Overpay</div>
+                    <div style={{ fontWeight: 700 }}>{room.summary.biggestOverpay.playerName}</div>
+                    <div className="mono-muted">
+                      {room.summary.biggestOverpay.managerName} paid {formatMoney(room.summary.biggestOverpay.paid)} (est. {formatMoney(room.summary.biggestOverpay.baseValue)})
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+                  <thead>
+                    <tr style={{ color: 'var(--text-dim)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                      <th style={{ padding: '8px 6px' }}>#</th>
+                      <th style={{ padding: '8px 6px' }}>Manager</th>
+                      <th style={{ padding: '8px 6px' }}>XI</th>
+                      <th style={{ padding: '8px 6px' }}>Avg OVR</th>
+                      <th style={{ padding: '8px 6px' }}>W-D-L</th>
+                      <th style={{ padding: '8px 6px' }}>Pts</th>
+                      <th style={{ padding: '8px 6px' }}>Left</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {room.summary.standings.map((s, idx) => (
+                      <tr key={s.managerId} style={{ borderBottom: '1px solid var(--border)' }}>
+                        <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700 }}>{idx + 1}</td>
+                        <td style={{ padding: '10px 6px', fontWeight: 600 }}>
+                          <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 999, background: s.color, marginRight: 8 }} />
+                          {s.name}
+                        </td>
+                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.squadCount}/11</td>
+                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.avgOvr}</td>
+                        <td className="tabular" style={{ padding: '10px 6px' }}>{s.wins}-{s.draws}-{s.losses}</td>
+                        <td className="tabular" style={{ padding: '10px 6px', fontWeight: 700, color: '#34d399' }}>{s.points}</td>
+                        <td className="tabular" style={{ padding: '10px 6px' }}>{formatMoney(s.budgetLeft)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button type="button" className="btn btn-primary btn-md" onClick={copySummary}>
+                  Copy Shareable Summary
+                </button>
+                {isHost && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-md"
+                    onClick={() => sendMsg({ type: 'restart' })}
+                  >
+                    Play Another Round
+                  </button>
+                )}
+                <a href={`/${room.config.mode}`} className="btn btn-ghost btn-md">
+                  New Room
+                </a>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Right Sidebar: Rivals + Live Feed */}
+        <aside
+          className="arena-panel"
+          style={{
+            display: mobileTab === 'pitch' ? 'none' : 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          <div>
+            <div className="field-label" style={{ marginBottom: 8 }}>
+              Managers ({room.managers.length})
+            </div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {room.managers.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSelectedRivalId(m.id === selectedRivalId ? null : m.id)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    background:
+                      activeLot?.highestBidderId === m.id
+                        ? 'rgba(16,185,129,0.12)'
+                        : 'rgba(255,255,255,0.03)',
+                    border:
+                      activeLot?.highestBidderId === m.id
+                        ? '1px solid rgba(16,185,129,0.45)'
+                        : '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: '8px 10px',
+                    color: 'var(--text)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 999, background: m.color }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+                      {m.transferBanLots > 0 && <span style={{ color: '#fda4af', fontSize: '0.66rem' }}>BAN</span>}
+                    </div>
+                    <div className="mono-muted" style={{ fontSize: '0.7rem' }}>
+                      {m.squad.length}/11 · {m.stealTokens} steal{m.stealTokens === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                  <span className="tabular" style={{ fontWeight: 700, fontSize: '0.85rem', color: '#6ee7b7' }}>
+                    {formatMoney(m.budget)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedRivalId && (() => {
+            const target = room.managers.find((m) => m.id === selectedRivalId);
+            return target ? <PitchBoard manager={target} formation={room.config.formation} /> : null;
+          })()}
+
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 160 }}>
+            <div className="field-label" style={{ marginBottom: 6 }}>Live Activity Feed</div>
+            <div
+              style={{
+                flex: 1,
+                maxHeight: 290,
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                paddingRight: 4,
+              }}
+            >
+              {room.feed.map((f) => (
+                <div
+                  key={f.id}
+                  style={{
+                    fontSize: '0.78rem',
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    background:
+                      f.kind === 'steal'
+                        ? 'rgba(244,63,94,0.14)'
+                        : f.kind === 'event'
+                          ? 'rgba(245,158,11,0.14)'
+                          : f.kind === 'sold'
+                            ? 'rgba(16,185,129,0.1)'
+                            : 'rgba(255,255,255,0.03)',
+                    color:
+                      f.kind === 'steal'
+                        ? '#fda4af'
+                        : f.kind === 'event'
+                          ? '#fde68a'
+                          : f.kind === 'sold'
+                            ? '#6ee7b7'
+                            : '#cbd5e1',
+                  }}
+                >
+                  {f.text}
+                </div>
+              ))}
+            </div>
+
+            <form
+              className="obs-hide"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!chatInput.trim()) return;
+                sendMsg({ type: 'chat', text: chatInput.trim() });
+                setChatInput('');
+              }}
+              style={{ display: 'flex', gap: 6, marginTop: 8 }}
+            >
+              <input
+                className="input"
+                placeholder="Quick chat…"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                maxLength={120}
+                style={{ padding: '7px 10px', fontSize: '0.8rem' }}
+              />
+              <button type="submit" className="btn btn-secondary btn-sm">
+                Send
+              </button>
+            </form>
+          </div>
+        </aside>
+      </main>
+
+      {/* Subtle OBS / Brand Watermark */}
+      {(!hideWatermark || brandName.trim()) && (
+        <div className="obs-watermark">
+          {brandName.trim() ? brandName.trim() : 'OutbidFC'}
+        </div>
+      )}
+
+      <style>{`
+        @media (max-width: 1120px) {
+          #mobile-tabs { display: flex !important; }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+const rootEl = document.getElementById('room-root');
+if (rootEl) {
+  const code = rootEl.getAttribute('data-room-code') || 'DEMO';
+  createRoot(rootEl).render(<RoomApp roomCode={code} />);
+}

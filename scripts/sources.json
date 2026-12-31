@@ -1,0 +1,13 @@
+{
+  "note": "Only add open, publicly permitted JSON feeds here. Never add protected or anti-bot gated endpoints.",
+  "fcMobile": [
+    {
+      "name": "FC-Mobile-Team-Selector community cards",
+      "url": "https://raw.githubusercontent.com/hughdwill-byte/FC-Mobile-Team-Selector/main/docs/data/cards.json",
+      "enabled": true,
+      "targetPoolId": "fcm-weekly-meta",
+      "maxAdd": 16
+    }
+  ],
+  "fc27": []
+}
