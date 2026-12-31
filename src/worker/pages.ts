@@ -1,4 +1,4 @@
-import { getModeMeta, getPoolById, getPoolSummaries } from '../data/pools';
+import { getPoolById, getPoolSummaries, getPublicModeMeta } from '../data/pools';
 import { BLOG_POSTS, getBlogPost } from './blog-data';
 import { escapeHtml, renderPageShell } from './seo-layout';
 import type { GameMode } from '../shared/types';
@@ -20,7 +20,6 @@ function renderPoolCards(mode: GameMode): string {
         <span><strong>$${p.defaultBudget}M</strong> budget</span>
         <span>GK ${p.counts.GK} · DEF ${p.counts.DEF} · MID ${p.counts.MID} · ATT ${p.counts.ATT}</span>
       </div>
-      <div class="pool-meta">Updated ${escapeHtml(p.updatedAt)}</div>
     </article>`,
     )
     .join('');
@@ -39,7 +38,16 @@ function renderFaqList(faqs: Array<{ q: string; a: string }>): string {
 }
 
 function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: string): string {
-  const shortClub = p.club === 'Icons' ? 'ICON' : p.club.slice(0, 9).toUpperCase();
+  if (p.shieldUrl) {
+    return `
+  <div class="${extraClass}">
+    <div class="fc-official-shield">
+      <img src="${escapeHtml(p.shieldUrl)}" alt="${escapeHtml(p.name)} ${p.ovr} ${escapeHtml(p.position)}" class="fc-official-shield-img" loading="eager" referrerpolicy="no-referrer" />
+    </div>
+  </div>`;
+  }
+  const shortClub = p.club === 'Icons' ? 'ICON' : p.club.slice(0, 7).toUpperCase();
+  const isCutout = Boolean(p.imageUrl?.includes('pulse.ea.com'));
   const fallbackInitials = escapeHtml(
     p.name
       .split(/\s+/)
@@ -49,8 +57,20 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
       .toUpperCase(),
   );
   const imgHtml = p.imageUrl
-    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="fc-shield-fallback" style="display:none">${fallbackInitials}</div>`
+    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait ${isCutout ? 'fc-shield-portrait-cutout' : 'fc-shield-portrait-photo'}" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="fc-shield-fallback" style="display:none">${fallbackInitials}</div>`
     : `<div class="fc-shield-fallback">${fallbackInitials}</div>`;
+  const isGk = p.posGroup === 'GK';
+  const labels = isGk ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS'] : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+  const vals = [p.stats.pac, p.stats.sho, p.stats.pas, p.stats.dri, p.stats.def, p.stats.phy];
+  const statsHtml = labels
+    .map((lbl, idx) => `<div class="fc-st6"><label>${lbl}</label><span>${vals[idx]}</span></div>`)
+    .join('');
+  const flagHtml = p.nationFlagUrl
+    ? `<img src="${escapeHtml(p.nationFlagUrl)}" alt="${escapeHtml(p.nation)}" class="fc-badge-flag" referrerpolicy="no-referrer" />`
+    : `<span class="fc-shield-chip">${escapeHtml((p.nationCode ?? p.nation.slice(0, 3)).toUpperCase())}</span>`;
+  const clubHtml = p.clubBadgeUrl
+    ? `<img src="${escapeHtml(p.clubBadgeUrl)}" alt="${escapeHtml(p.club)}" class="fc-badge-club" referrerpolicy="no-referrer" />`
+    : `<span class="fc-badge-club-pill">${escapeHtml(shortClub)}</span>`;
   return `
   <div class="${extraClass}">
     <div class="fc-shield fc-shield-${escapeHtml(p.rarity)}">
@@ -61,22 +81,14 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
           <div class="fc-shield-meta-col">
             <div class="fc-shield-ovr">${p.ovr}</div>
             <div class="fc-shield-pos">${escapeHtml(p.position)}</div>
-            <div class="fc-shield-chip">${escapeHtml(p.nation.slice(0, 3).toUpperCase())}</div>
-            <div class="fc-shield-club">${escapeHtml(shortClub)}</div>
           </div>
-          <div class="fc-shield-portrait-wrap">${imgHtml}</div>
+          <div class="fc-shield-portrait-wrap ${isCutout ? 'fc-shield-portrait-cutout-wrap' : ''}">${imgHtml}</div>
         </div>
         <div class="fc-shield-lower">
           <div class="fc-shield-name">${escapeHtml(p.name)}</div>
           <div class="fc-shield-divider"></div>
-          <div class="fc-shield-stats-2col">
-            <div class="fc-st"><span>${p.stats.pac}</span><label>PAC</label></div>
-            <div class="fc-st"><span>${p.stats.dri}</span><label>DRI</label></div>
-            <div class="fc-st"><span>${p.stats.sho}</span><label>SHO</label></div>
-            <div class="fc-st"><span>${p.stats.def}</span><label>DEF</label></div>
-            <div class="fc-st"><span>${p.stats.pas}</span><label>PAS</label></div>
-            <div class="fc-st"><span>${p.stats.phy}</span><label>PHY</label></div>
-          </div>
+          <div class="fc-shield-stats-6col">${statsHtml}</div>
+          <div class="fc-shield-badges-row">${flagHtml}${clubHtml}</div>
         </div>
       </div>
     </div>
@@ -84,13 +96,16 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
 }
 
 export function renderHomePage(origin: string): string {
-  const fcmMeta = getModeMeta('fc-mobile');
-  const fc27Meta = getModeMeta('fc-27');
+  const fcmPools = getPoolSummaries('fc-mobile');
+  const fc27Pools = getPoolSummaries('fc-27');
+  const fcmCardCount = fcmPools.reduce((sum, p) => sum + p.playerCount, 0);
+  const fc27CardCount = fc27Pools.reduce((sum, p) => sum + p.playerCount, 0);
   const metaPool = getPoolById('fcm-weekly-meta')?.players ?? [];
-  const pickCard = (name: string) => metaPool.find((p) => p.name === name) ?? metaPool[0];
-  const showcaseLeft = pickCard('Lamine Yamal');
-  const showcaseCenter = pickCard('Kylian Mbappe');
-  const showcaseRight = pickCard('Ruud Gullit');
+  const fc27StarsPool = getPoolById('fc27-world-cup')?.players ?? [];
+  const showcaseLeft = metaPool.find((p) => p.name.toLowerCase().includes('yamal')) ?? metaPool[0];
+  const showcaseCenter =
+    fc27StarsPool.find((p) => p.name.toLowerCase().includes('mbapp')) ?? fc27StarsPool[0];
+  const showcaseRight = metaPool.find((p) => p.name.toLowerCase().includes('salah')) ?? metaPool[1];
   const faqs = [
     {
       q: 'Is OutbidFC free to play?',
@@ -98,11 +113,11 @@ export function renderHomePage(origin: string): string {
     },
     {
       q: 'What makes OutbidFC different from regular football draft websites?',
-      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 stars (83–95 OVR), with live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, FC-style shield cards, and broadcast OBS overlays.',
+      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 real ratings (86–95 OVR), with live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, real FC cards, and broadcast OBS overlays.',
     },
     {
       q: 'How do weekly FC Mobile updates work?',
-      a: 'FC Mobile drops new promo players every Thursday at 06:00 AM PKT (01:00 UTC). OutbidFC syncs open community feeds via GitHub Actions and supports instant CSV/JSON Custom Pool imports for brand-new drops.',
+      a: 'New FC Mobile promo pools are refreshed weekly after the Thursday reset, and hosts can paste custom CSV or JSON player lists anytime to run brand-new drops immediately.',
     },
     {
       q: 'Can I play solo if my friends are offline?',
@@ -169,21 +184,21 @@ export function renderHomePage(origin: string): string {
               <span class="mono-muted">108–124 OVR</span>
             </div>
             <h2>FC Mobile</h2>
-            <p>High-OVR promo stars, Icons, Rising Stars &amp; Thursday 6 AM PKT weekly sync.</p>
+            <p>High-OVR promo stars, Icons, Rising Stars &amp; weekly Thursday drops.</p>
             <div class="mode-tile-foot">
-              <span>Updated ${escapeHtml(fcmMeta.updatedAt.slice(0, 10))}</span>
+              <span>${fcmCardCount} Cards · ${fcmPools.length} Pools</span>
               <span class="mode-go">Enter Arena →</span>
             </div>
           </a>
           <a href="/fc-27" class="mode-tile mode-tile-amber">
             <div class="mode-tile-head">
               <span class="pill pill-amber">Chaos Preset</span>
-              <span class="mono-muted">83–95 OVR</span>
+              <span class="mono-muted">86–95 OVR</span>
             </div>
             <h2>EA FC 27</h2>
-            <p>World Cup, UCL &amp; Icons pools with one-click Chaos Arena Ruleset.</p>
+            <p>Official FC ratings, UCL Live &amp; Icons pools with one-click Chaos Ruleset.</p>
             <div class="mode-tile-foot">
-              <span>Updated ${escapeHtml(fc27Meta.updatedAt.slice(0, 10))}</span>
+              <span>${fc27CardCount} Cards · ${fc27Pools.length} Pools</span>
               <span class="mode-go">Enter Arena →</span>
             </div>
           </a>
@@ -303,7 +318,7 @@ export function renderHomePage(origin: string): string {
 
 export function renderModePage(origin: string, mode: GameMode): string {
   const isMobile = mode === 'fc-mobile';
-  const meta = getModeMeta(mode);
+  const meta = getPublicModeMeta(mode);
   const path = isMobile ? '/fc-mobile' : '/fc-27';
 
   const faqs = isMobile
@@ -313,14 +328,14 @@ export function renderModePage(origin: string, mode: GameMode): string {
           a: 'Yes. The Season 27 Weekly Meta and Icons pools include balanced GK, DEF, MID, and ATT cards up to 124 OVR alongside a Rising Stars 108–116 value pool.',
         },
         {
-          q: 'How often does the FC Mobile pool update?',
-          a: 'A GitHub Actions pipeline runs every Thursday after the 06:00 AM PKT (01:00 UTC) reset to validate and merge open community feeds. You can also paste custom promo cards anytime via the CSV/JSON importer.',
+          q: 'How often does the FC Mobile pool refresh?',
+          a: 'Featured pools refresh on a weekly Thursday schedule, and you can paste custom promo cards anytime via the built-in CSV/JSON importer.',
         },
       ]
     : [
         {
           q: 'Does /fc-27 include a ready-made chaos auction preset?',
-          a: 'Yes. Click the Chaos Arena Preset to load the World Cup 83–91 pool, $200M budget, 4-3-3 pitch board, mystery position cards, 2 steal tokens, unsold price cuts, and toggleable chaos events.',
+          a: 'Yes. Click the Chaos Arena Preset to load the Official Stars pool, $200M budget, 4-3-3 pitch board, mystery position cards, 2 steal tokens, unsold price cuts, and toggleable chaos events.',
         },
         {
           q: 'Can I turn off unexpected events like Transfer Bans?',
@@ -337,7 +352,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
         </nav>
         <div class="eyebrow">
           <span class="live-dot ${isMobile ? 'dot-cyan' : 'dot-amber'}"></span>
-          ${isMobile ? 'Updated for Season 27 · Thursday 6 AM PKT Cycle' : 'EA FC 27 · Creator Broadcast Edition'}
+          ${isMobile ? 'Season 27 · Live Multiplayer Arena' : 'EA FC 27 · Creator Broadcast Edition'}
         </div>
         <h1 class="hero-title">
           ${isMobile ? 'FC Mobile <span class="text-gradient">Player Auction</span> Arena' : 'EA FC 27 <span class="text-gradient-gold">Player Auction</span> Arena'}
@@ -346,13 +361,13 @@ export function renderModePage(origin: string, mode: GameMode): string {
           ${
             isMobile
               ? 'The dedicated multiplayer bidding platform for FC Mobile leagues and content creators. Draft high-OVR Season 27 promo cards and Icons with live mystery reveals, steals, and custom pools.'
-              : 'Host live World Cup, UCL, and Icons auctions with friends or AI bots. Includes one-click Chaos Arena Preset, steal windows, reserve math, and OBS clean capture.'
+              : 'Host live Official Stars, UCL Live, and Icons auctions with friends or AI bots. Includes one-click Chaos Arena Preset, steal windows, reserve math, and OBS clean capture.'
           }
         </p>
         <div class="hero-trust">
           <span>Season: <strong>${escapeHtml(meta.season)}</strong></span>
-          <span>Last snapshot: <strong>${escapeHtml(meta.updatedAt.slice(0, 10))}</strong></span>
-          <span>${isMobile ? 'OVR Scale: 108–124' : 'OVR Scale: 83–95'}</span>
+          <span>Real FC Ratings &amp; Cutouts</span>
+          <span>${isMobile ? 'OVR Scale: 108–124' : 'OVR Scale: 86–95'}</span>
         </div>
       </div>
     </section>
@@ -468,7 +483,6 @@ export function renderBlogIndexPage(origin: string): string {
       <h2 class="card-title">${escapeHtml(post.title)}</h2>
       <p class="card-desc">${escapeHtml(post.description)}</p>
       <div class="blog-card-foot">
-        <span class="mono-muted">${escapeHtml(post.updatedAt)}</span>
         <span class="read-more">Read article →</span>
       </div>
     </a>`,
@@ -491,7 +505,7 @@ export function renderBlogIndexPage(origin: string): string {
   return renderPageShell({
     title: 'FC Mobile & EA FC 27 Auction Guides & Strategy Blog | OutbidFC',
     description:
-      'Guides on hosting FC Mobile Season 27 player auctions, EA FC 27 live auction rules, Thursday 6 AM PKT resets, bidding strategies, and OBS overlays.',
+      'Guides on hosting FC Mobile Season 27 player auctions, EA FC 27 live auction rules, weekly Thursday drops, bidding strategies, and OBS overlays.',
     canonicalUrl: `${origin}/blog`,
     origin,
     activeNav: 'blog',
@@ -553,7 +567,6 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
         <div class="blog-card-meta">
           <span class="pill pill-emerald">${escapeHtml(post.category)}</span>
           <span class="mono-muted">${escapeHtml(post.readTime)}</span>
-          <span class="mono-muted">Updated ${escapeHtml(post.updatedAt)}</span>
         </div>
         <h1 class="article-title">${escapeHtml(post.title)}</h1>
         <p class="article-lead">${escapeHtml(post.description)}</p>
@@ -622,7 +635,7 @@ export interface ProPageOptions {
 }
 
 export function renderProPage(origin: string, opts: ProPageOptions): string {
-  const email = (opts.supportEmail || 'ghusharibnajam@gmail.com').trim();
+  const email = (opts.supportEmail || 'support@outbidfc.app').trim();
   const hasPaddlePro = Boolean(opts.paddleClientToken?.trim() && opts.paddleProPriceId?.trim());
   const hasPaddleSetup = Boolean(opts.paddleClientToken?.trim() && opts.paddleSetupPriceId?.trim());
   const hasCheckout = opts.checkoutUrl.trim().startsWith('http');
@@ -732,10 +745,10 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       <div class="surface-card legal-box">
         <h3>Payment, Policies &amp; Fan-Project Notice</h3>
         <p>
-          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Local Pakistan bank/wallet setups (JazzCash, Easypaisa, Raast) are available on request via <a href="mailto:${escapeHtml(email)}" style="color:#38bdf8;">${escapeHtml(email)}</a>.
+          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Need invoice or team billing assistance? Contact <a href="mailto:${escapeHtml(email)}" style="color:#38bdf8;">${escapeHtml(email)}</a>.
         </p>
         <p style="margin-top:10px;">
-          Read our <a href="/terms" style="color:#38bdf8;">Terms of Service</a> · <a href="/privacy" style="color:#38bdf8;">Privacy Policy</a> · <a href="/refund" style="color:#38bdf8;">Refund Policy</a>. OutbidFC sells original auction software and broadcast overlay tooling—not EA Sports copyrighted assets, virtual coins, or game items.
+          Read our <a href="/terms" style="color:#38bdf8;">Terms of Service</a> · <a href="/privacy" style="color:#38bdf8;">Privacy Policy</a> · <a href="/refund" style="color:#38bdf8;">Refund Policy</a>. OutbidFC sells live multiplayer auction software and broadcast overlay tooling.
         </p>
       </div>
     </div>
@@ -753,7 +766,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
   });
 }
 
-export function renderProSuccessPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+export function renderProSuccessPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const content = `
   <main class="section">
     <div class="container narrow" style="text-align:center; padding: 60px 20px;">
@@ -779,7 +792,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'ghusharibna
   });
 }
 
-export function renderTermsPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
   <main class="section">
@@ -832,7 +845,7 @@ export function renderTermsPage(origin: string, supportEmail = 'ghusharibnajam@g
   });
 }
 
-export function renderPrivacyPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+export function renderPrivacyPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
   <main class="section">
@@ -846,7 +859,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'ghusharibnajam
 
         <section class="article-section">
           <h2>1. Room &amp; Gameplay Data</h2>
-          <p>Standard multiplayer play requires no account registration. Nicknames, room codes, bids, and squad selections are stored temporarily in Cloudflare Durable Objects solely to synchronize live games. Browser <code>localStorage</code> stores a random reconnect token for your active room.</p>
+          <p>Standard multiplayer play requires no account registration. Nicknames, room codes, bids, and squad selections are stored temporarily on our real-time game servers solely to synchronize active sessions. Your browser saves a temporary reconnect token for your active room.</p>
         </section>
 
         <section class="article-section">
@@ -856,7 +869,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'ghusharibnajam
 
         <section class="article-section">
           <h2>3. Hosting, Security &amp; Logs</h2>
-          <p>OutbidFC runs on Cloudflare Workers edge infrastructure, which may log anonymized operational metrics (request status, latency, error diagnostics) to keep the service reliable and secure.</p>
+          <p>OutbidFC runs on global edge servers, which may log anonymized operational metrics (request status, latency, error diagnostics) to keep the service reliable and secure.</p>
         </section>
 
         <section class="article-section">
@@ -876,7 +889,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'ghusharibnajam
   });
 }
 
-export function renderRefundPage(origin: string, supportEmail = 'ghusharibnajam@gmail.com'): string {
+export function renderRefundPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
   <main class="section">

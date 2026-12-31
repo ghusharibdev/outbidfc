@@ -29,7 +29,6 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [obsMode, setObsMode] = useState(qs.get('obs') === '1');
   const [muted, setMuted] = useState(false);
   const [brandName, setBrandName] = useState('');
-  const [hideWatermark, setHideWatermark] = useState(false);
 
   const [room, setRoom] = useState<PublicRoomState | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -539,7 +538,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             </div>
           </div>
 
-          {/* OBS Customizer preview (Creator Pro showcase) */}
+          {/* OBS Studio Overlay */}
           <div
             className="obs-hide"
             style={{
@@ -552,25 +551,16 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               gap: 8,
             }}
           >
-            <strong style={{ color: '#fcd34d' }}>Broadcast Tag (Preview)</strong>
+            <strong style={{ color: '#fcd34d' }}>OBS Studio Overlay</strong>
             <input
               className="input"
-              placeholder="Channel name (e.g. AliFC)"
+              placeholder="Channel tag (e.g. YourChannel)"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               style={{ padding: '6px 9px', fontSize: '0.78rem' }}
             />
-            <label className="toggle-chip" style={{ fontSize: '0.72rem', padding: '4px 8px' }}>
-              <input
-                type="checkbox"
-                checked={hideWatermark}
-                onChange={(e) => setHideWatermark(e.target.checked)}
-                style={{ display: 'none' }}
-              />
-              {hideWatermark ? '✓ Watermark Hidden (Pro)' : 'Hide Watermark (Pro)'}
-            </label>
             <a href="/pro" style={{ color: '#38bdf8', fontWeight: 600 }}>
-              Unlock Creator Pro →
+              Remove Watermark with Creator Pro →
             </a>
           </div>
         </aside>
@@ -1294,12 +1284,10 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         </aside>
       </main>
 
-      {/* Subtle OBS / Brand Watermark */}
-      {(!hideWatermark || brandName.trim()) && (
-        <div className="obs-watermark">
-          {brandName.trim() ? brandName.trim() : 'OutbidFC'}
-        </div>
-      )}
+      {/* Subtle OBS Watermark */}
+      <div className="obs-watermark">
+        {brandName.trim() ? `${brandName.trim()} · OutbidFC` : 'OutbidFC'}
+      </div>
     </div>
   );
 };

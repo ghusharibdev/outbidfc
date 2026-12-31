@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { PlayerCard, RedactedPlayerCard } from '../../shared/types';
 
 function isRedacted(card: PlayerCard | RedactedPlayerCard): card is RedactedPlayerCard {
@@ -43,7 +43,7 @@ const NATION_SHORT: Record<string, string> = {
 
 function shortClub(club: string): string {
   if (club === 'Icons') return 'ICON';
-  return club.length > 10 ? club.slice(0, 9).toUpperCase() : club.toUpperCase();
+  return club.length > 8 ? club.slice(0, 7).toUpperCase() : club.toUpperCase();
 }
 
 export const PlayerCardView: React.FC<{
@@ -53,6 +53,16 @@ export const PlayerCardView: React.FC<{
   isDiscounted?: boolean;
 }> = ({ card, compact, isDoubleValue, isDiscounted }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [shieldFailed, setShieldFailed] = useState(false);
+  const [flagFailed, setFlagFailed] = useState(false);
+  const [clubFailed, setClubFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+    setShieldFailed(false);
+    setFlagFailed(false);
+    setClubFailed(false);
+  }, [card.id]);
 
   if (isRedacted(card)) {
     return (
@@ -71,13 +81,13 @@ export const PlayerCardView: React.FC<{
             <div className="fc-shield-name">HIDDEN {card.posGroup}</div>
             <div className="fc-shield-sub">Reveals on hammer or steal</div>
             <div className="fc-shield-divider" />
-            <div className="fc-shield-stats-2col">
-              <div className="fc-st"><span>??</span><label>PAC</label></div>
-              <div className="fc-st"><span>??</span><label>DRI</label></div>
-              <div className="fc-st"><span>??</span><label>SHO</label></div>
-              <div className="fc-st"><span>??</span><label>DEF</label></div>
-              <div className="fc-st"><span>??</span><label>PAS</label></div>
-              <div className="fc-st"><span>??</span><label>PHY</label></div>
+            <div className="fc-shield-stats-6col">
+              <div className="fc-st6"><label>PAC</label><span>??</span></div>
+              <div className="fc-st6"><label>SHO</label><span>??</span></div>
+              <div className="fc-st6"><label>PAS</label><span>??</span></div>
+              <div className="fc-st6"><label>DRI</label><span>??</span></div>
+              <div className="fc-st6"><label>DEF</label><span>??</span></div>
+              <div className="fc-st6"><label>PHY</label><span>??</span></div>
             </div>
           </div>
         </div>
@@ -85,8 +95,42 @@ export const PlayerCardView: React.FC<{
     );
   }
 
+  // Real official EA FC shield card when shieldUrl is available
+  if (card.shieldUrl && !shieldFailed) {
+    return (
+      <div className={`fc-official-shield ${compact ? 'fc-official-shield-compact' : ''}`}>
+        {(isDoubleValue || isDiscounted) && (
+          <div className={`fc-official-shield-tag ${isDoubleValue ? 'tag-double' : 'tag-cut'}`}>
+            {isDoubleValue ? '2× LOT' : 'PRICE CUT'}
+          </div>
+        )}
+        <img
+          src={card.shieldUrl}
+          alt={`${card.name} ${card.ovr} ${card.position}`}
+          className="fc-official-shield-img"
+          loading="eager"
+          referrerPolicy="no-referrer"
+          onError={() => setShieldFailed(true)}
+        />
+      </div>
+    );
+  }
+
   const showImage = Boolean(card.imageUrl && !imgFailed);
-  const flagLabel = NATION_SHORT[card.nation] ?? card.nation.slice(0, 3).toUpperCase();
+  const isCutout = Boolean(card.imageUrl?.includes('pulse.ea.com'));
+  const flagLabel = card.nationCode ?? NATION_SHORT[card.nation] ?? card.nation.slice(0, 3).toUpperCase();
+  const isGk = card.posGroup === 'GK';
+  const statLabels = isGk
+    ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS']
+    : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+  const statValues = [
+    card.stats.pac,
+    card.stats.sho,
+    card.stats.pas,
+    card.stats.dri,
+    card.stats.def,
+    card.stats.phy,
+  ];
 
   return (
     <div className={`fc-shield fc-shield-${card.rarity} ${compact ? 'fc-shield-compact' : ''}`}>
@@ -101,18 +145,16 @@ export const PlayerCardView: React.FC<{
           <div className="fc-shield-meta-col">
             <div className="fc-shield-ovr">{card.ovr}</div>
             <div className="fc-shield-pos">{card.position}</div>
-            <div className="fc-shield-chip" title={card.nation}>
-              {flagLabel}
-            </div>
-            <div className="fc-shield-club">{shortClub(card.club)}</div>
           </div>
 
-          <div className="fc-shield-portrait-wrap">
+          <div
+            className={`fc-shield-portrait-wrap ${isCutout ? 'fc-shield-portrait-cutout-wrap' : ''}`}
+          >
             {showImage ? (
               <img
                 src={card.imageUrl}
                 alt={card.name}
-                className="fc-shield-portrait"
+                className={`fc-shield-portrait ${isCutout ? 'fc-shield-portrait-cutout' : 'fc-shield-portrait-photo'}`}
                 loading="eager"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
@@ -126,13 +168,43 @@ export const PlayerCardView: React.FC<{
         <div className="fc-shield-lower">
           <div className="fc-shield-name">{card.name}</div>
           <div className="fc-shield-divider" />
-          <div className="fc-shield-stats-2col">
-            <div className="fc-st"><span>{card.stats.pac}</span><label>PAC</label></div>
-            <div className="fc-st"><span>{card.stats.dri}</span><label>DRI</label></div>
-            <div className="fc-st"><span>{card.stats.sho}</span><label>SHO</label></div>
-            <div className="fc-st"><span>{card.stats.def}</span><label>DEF</label></div>
-            <div className="fc-st"><span>{card.stats.pas}</span><label>PAS</label></div>
-            <div className="fc-st"><span>{card.stats.phy}</span><label>PHY</label></div>
+          <div className="fc-shield-stats-6col">
+            {statLabels.map((lbl, idx) => (
+              <div className="fc-st6" key={lbl}>
+                <label>{lbl}</label>
+                <span>{statValues[idx]}</span>
+              </div>
+            ))}
+          </div>
+          <div className="fc-shield-badges-row">
+            {card.nationFlagUrl && !flagFailed ? (
+              <img
+                src={card.nationFlagUrl}
+                alt={card.nation}
+                title={card.nation}
+                className="fc-badge-flag"
+                referrerPolicy="no-referrer"
+                onError={() => setFlagFailed(true)}
+              />
+            ) : (
+              <span className="fc-shield-chip" title={card.nation}>
+                {flagLabel}
+              </span>
+            )}
+            {card.clubBadgeUrl && !clubFailed ? (
+              <img
+                src={card.clubBadgeUrl}
+                alt={card.club}
+                title={card.club}
+                className="fc-badge-club"
+                referrerPolicy="no-referrer"
+                onError={() => setClubFailed(true)}
+              />
+            ) : (
+              <span className="fc-badge-club-pill" title={card.club}>
+                {shortClub(card.club)}
+              </span>
+            )}
           </div>
         </div>
       </div>

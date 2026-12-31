@@ -18,6 +18,7 @@ export interface SeoShellOptions {
   scripts?: string[];
   bodyClass?: string;
   minimalChrome?: boolean;
+  supportEmail?: string;
   content: string;
 }
 
@@ -85,7 +86,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
           Real-time multiplayer football player auction platform built for FC Mobile Season 27 &amp; EA FC 27 creators, leagues, and friends.
         </p>
         <p class="footer-disclaimer">
-          Unofficial fan-made project. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc. Original card graphics only.
+          Independent football auction platform. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc.
         </p>
       </div>
       <div>
@@ -110,7 +111,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
     <div class="container footer-bottom">
       <span>© ${new Date().getUTCFullYear()} OutbidFC</span>
       <div style="display:flex;gap:14px;flex-wrap:wrap;">
-        <a href="mailto:ghusharibnajam@gmail.com">Contact</a>
+        <a href="mailto:${escapeHtml(opts.supportEmail ?? 'support@outbidfc.app')}">Contact</a>
         <a href="/terms">Terms</a>
         <a href="/privacy">Privacy</a>
         <a href="/refund">Refunds</a>

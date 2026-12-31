@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAllPools, getPoolsByMode } from '../src/data/pools';
+import { getAllPools, getPoolById, getPoolsByMode, getPublicModeMeta, summarizePool } from '../src/data/pools';
 import {
   computeMaxBid,
   findOpenSlot,
@@ -8,6 +8,14 @@ import {
 } from '../src/shared/formations';
 import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
+import {
+  renderBlogIndexPage,
+  renderBlogPostPage,
+  renderHomePage,
+  renderModePage,
+  renderPrivacyPage,
+  renderProPage,
+} from '../src/worker/pages';
 import type { ManagerState } from '../src/shared/types';
 
 describe('OutbidFC player pools', () => {
@@ -227,5 +235,59 @@ describe('Paddle webhook signature verification', () => {
     const res = await verifyPaddleSignature(body, header, secret, now);
     expect(res.valid).toBe(false);
     expect(res.reason).toBe('timestamp_out_of_range');
+  });
+});
+
+describe('Public privacy, clean cards & real EA FC ratings', () => {
+  it('strips internal metadata from public mode meta and pool summaries', () => {
+    for (const mode of ['fc-mobile', 'fc-27'] as const) {
+      const meta = getPublicModeMeta(mode) as unknown as Record<string, unknown>;
+      expect(Object.keys(meta).sort()).toEqual(['mode', 'season']);
+      expect(meta.sourceNote).toBeUndefined();
+      expect(meta.resetSchedule).toBeUndefined();
+      expect(meta.updatedAt).toBeUndefined();
+    }
+    for (const pool of getAllPools()) {
+      const summary = summarizePool(pool) as unknown as Record<string, unknown>;
+      expect(summary.updatedAt).toBeUndefined();
+    }
+  });
+
+  it('includes real EA FC shields, club badges, flags, and GK stats in fc27-world-cup', () => {
+    const pool = getPoolById('fc27-world-cup')!;
+    expect(pool.players.length).toBeGreaterThanOrEqual(40);
+    for (const p of pool.players) {
+      expect(p.shieldUrl, `Missing shieldUrl for ${p.name}`).toMatch(/^https:\/\/ratings-images-prod\.pulse\.ea\.com\//);
+      expect(p.clubBadgeUrl, `Missing clubBadgeUrl for ${p.name}`).toMatch(/^https:\/\//);
+      expect(p.nationFlagUrl, `Missing nationFlagUrl for ${p.name}`).toMatch(/^https:\/\//);
+      if (p.posGroup === 'GK') {
+        expect(p.stats.pac).toBeGreaterThanOrEqual(75);
+        expect(p.stats.dri).toBeGreaterThanOrEqual(75);
+        expect(p.stats.def).toBeLessThan(80);
+      }
+    }
+  });
+
+  it('removes Updated dates, personal email, and internal infra details from public HTML', () => {
+    const origin = 'https://outbidfc.app';
+    const pages = [
+      renderHomePage(origin),
+      renderModePage(origin, 'fc-mobile'),
+      renderModePage(origin, 'fc-27'),
+      renderBlogIndexPage(origin),
+      renderBlogPostPage(origin, 'fc-mobile-thursday-reset-weekly-cards')!,
+      renderProPage(origin, { checkoutUrl: '', supportEmail: 'support@outbidfc.app' }),
+      renderPrivacyPage(origin, 'support@outbidfc.app'),
+    ];
+    for (const html of pages) {
+      expect(html).not.toMatch(/Updated\s+20\d{2}/i);
+      expect(html).not.toMatch(/Last snapshot/i);
+      expect(html).not.toMatch(/GitHub Actions/i);
+      expect(html).not.toMatch(/Cloudflare Durable/i);
+      expect(html).not.toMatch(/Cloudflare Workers/i);
+      expect(html).not.toMatch(/ghusharibnajam/i);
+      expect(html).not.toMatch(/localStorage/i);
+      expect(html).not.toMatch(/JazzCash|Easypaisa|Raast/i);
+    }
   });
 });

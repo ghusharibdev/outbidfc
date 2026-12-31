@@ -121,15 +121,15 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: 'fc-mobile-thursday-reset-weekly-cards',
-    title: 'FC Mobile Thursday Reset Guide (6 AM PKT / 01:00 UTC): Tracking Weekly Promo Drops',
+    title: 'FC Mobile Thursday Reset Guide (01:00 UTC): Tracking Weekly Promo Drops',
     description:
-      'How the weekly FC Mobile Thursday content reset works, where to verify new promo cards cleanly, and how OutbidFC updates its weekly pool.',
+      'How the weekly FC Mobile Thursday content reset works, where to track new promo cards, and how to run custom auctions with brand-new drops.',
     category: 'FC Mobile',
     readTime: '5 min read',
     publishedAt: '2026-12-24',
     updatedAt: '2026-12-31',
     keywords: [
-      'fc mobile thursday reset time pkt',
+      'fc mobile thursday reset time',
       'fc mobile weekly new players',
       'fc mobile season 27 promo schedule',
     ],
@@ -137,26 +137,26 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: 'When Does FC Mobile Reset Every Week?',
         paragraphs: [
-          'EA Sports FC Mobile pushes major weekly promo chapters, new event cards, exchanges, and weekly milestones every Thursday at 01:00 UTC—which is 06:00 AM PKT (Pakistan Standard Time).',
-          'Because FC Mobile lacks an official public REST API for mobile card stats, smart community tools track weekly delta drops instead of rebuilding tens of thousands of historical base cards every week.',
+          'EA Sports FC Mobile pushes major weekly promo chapters, new event cards, exchanges, and weekly milestones every Thursday at 01:00 UTC worldwide.',
+          'Tracking weekly headline drops lets leagues and content creators host fresh themed auctions right when excitement around a new event peaks.',
         ],
       },
       {
-        heading: 'Fastest Free Way to Check New Thursday Drops',
+        heading: 'Fastest Way to Track New Thursday Drops',
         paragraphs: [
-          'Right after the 6:00 AM PKT reset, check these free community sources to spot the week\'s 15–40 headline cards:',
+          'Right after the Thursday reset, check these sources to spot the week\'s 15–40 headline cards:',
         ],
         bullets: [
-          'Official announcements on @EASFCMobile (X) and in-game news popups.',
-          'Open community player trackers for finalized OVRs, positions, and program tiers.',
-          'Structured weekly event summaries listing each chapter\'s headline drops.',
-          'Open GitHub community JSON datasets synced automatically via OutbidFC\'s weekly GitHub Actions job.',
+          'Official announcements on @EASFCMobile and in-game event popups.',
+          'Community player databases for finalized OVRs, positions, and program tiers.',
+          'Weekly event summaries listing each chapter\'s top-rated releases.',
+          'OutbidFC\'s built-in Custom CSV/JSON importer for instant league nights.',
         ],
       },
       {
-        heading: 'How OutbidFC Keeps Pools Fresh Automatically',
+        heading: 'Keeping OutbidFC Pools Fresh Every Week',
         paragraphs: [
-          'Every Thursday at 01:30 UTC (06:30 AM PKT), our open-source GitHub Actions workflow runs a schema-validated sync script against publicly permitted community JSON feeds. Maintainers can also import a pasted CSV list of new promo stars in seconds using the included importer script.',
+          'OutbidFC refreshes its featured Season 27 pools on a regular weekly schedule. Want to run a brand-new promo the minute it drops? Paste your roster into the CSV/JSON importer in the lobby and launch a live room in seconds.',
         ],
       },
     ],

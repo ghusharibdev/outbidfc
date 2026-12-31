@@ -10,6 +10,7 @@
     "cf-typegen": "wrangler types",
     "test": "vitest run",
     "sync:pools": "node scripts/sync-pools.mjs",
+    "fetch:ea-cards": "node scripts/fetch-ea-cards.mjs",
     "dev": "wrangler dev",
     "deploy": "npm run build:client && wrangler deploy"
   },

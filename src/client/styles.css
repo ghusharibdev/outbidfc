@@ -816,14 +816,14 @@ a {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 58px;
+  width: 56px;
   z-index: 3;
-  padding-top: 6px;
+  padding-top: 8px;
 }
 
 .fc-shield-ovr {
   font-family: var(--font-num);
-  font-size: 3.1rem;
+  font-size: 3.15rem;
   font-weight: 800;
   line-height: 0.85;
   color: var(--shield-ink);
@@ -834,58 +834,53 @@ a {
 
 .fc-shield-pos {
   font-family: var(--font-num);
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--shield-accent);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .fc-shield-chip {
-  margin-top: 8px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 6px;
-  border-radius: 5px;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 4px;
   font-family: var(--font-num);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.48);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #fff;
-}
-
-.fc-shield-club {
-  margin-top: 5px;
-  font-family: var(--font-num);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.78);
-  text-align: center;
-  max-width: 58px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .fc-shield-portrait-wrap {
   position: absolute;
   right: -2px;
-  top: -4px;
-  width: 158px;
+  top: -6px;
+  width: 168px;
   height: 170px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 76%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 76%, transparent 100%);
 }
 
-.fc-shield-compact .fc-shield-portrait-wrap { width: 120px; height: 128px; }
+.fc-shield-portrait-cutout-wrap {
+  right: -8px;
+  top: -4px;
+  width: 176px;
+  height: 172px;
+  -webkit-mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 84%, transparent 100%);
+}
+
+.fc-shield-compact .fc-shield-portrait-wrap { width: 126px; height: 128px; }
+.fc-shield-compact .fc-shield-portrait-cutout-wrap { width: 132px; height: 130px; }
 
 .fc-shield-portrait {
   width: 100%;
@@ -893,6 +888,75 @@ a {
   object-fit: cover;
   object-position: top center;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+}
+
+.fc-shield-portrait-cutout {
+  object-fit: contain;
+  object-position: bottom center;
+  transform: scale(1.06);
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.62));
+}
+
+.fc-shield-portrait-photo {
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* Official EA FC Shield Card (fc27-world-cup & hero center) */
+.fc-official-shield {
+  position: relative;
+  width: 238px;
+  height: 336px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.25s ease, filter 0.25s ease;
+  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 22px rgba(245, 196, 81, 0.34));
+  user-select: none;
+}
+
+.fc-official-shield:hover {
+  transform: translateY(-4px) scale(1.015);
+}
+
+.fc-official-shield-compact {
+  width: 184px;
+  height: 262px;
+}
+
+.fc-official-shield-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.fc-official-shield-tag {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.fc-official-shield-tag.tag-double {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #1f1300;
+}
+
+.fc-official-shield-tag.tag-cut {
+  background: linear-gradient(135deg, #34d399, #059669);
+  color: #03130d;
 }
 
 .fc-shield-fallback {
@@ -948,34 +1012,82 @@ a {
 .fc-shield-sub { font-size: 0.7rem; color: rgba(255, 255, 255, 0.65); margin-top: 3px; }
 
 .fc-shield-divider {
-  width: 72%;
+  width: 82%;
   height: 1.5px;
-  margin: 7px auto 8px;
+  margin: 6px auto 7px;
   background: linear-gradient(90deg, transparent, var(--shield-accent), transparent);
   opacity: 0.78;
 }
 
-.fc-shield-stats-2col {
+.fc-shield-stats-6col {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 2px 18px;
-  padding: 0 18px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0 6px;
   font-family: var(--font-num);
 }
 
-.fc-shield-compact .fc-shield-stats-2col { gap: 1px 12px; padding: 0 12px; }
-
-.fc-st {
+.fc-st6 {
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 5px;
-  line-height: 1.15;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
 }
 
-.fc-st span { font-size: 1.14rem; font-weight: 800; color: var(--shield-ink); }
-.fc-shield-compact .fc-st span { font-size: 0.94rem; }
-.fc-st label { font-size: 0.74rem; font-weight: 700; color: var(--shield-accent); letter-spacing: 0.04em; }
+.fc-st6 label {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--shield-accent);
+  letter-spacing: 0.04em;
+  opacity: 0.92;
+}
+
+.fc-st6 span {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--shield-ink);
+  margin-top: 1px;
+}
+
+.fc-shield-compact .fc-st6 label { font-size: 0.5rem; }
+.fc-shield-compact .fc-st6 span { font-size: 0.88rem; }
+
+.fc-shield-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 7px;
+  min-height: 20px;
+}
+
+.fc-badge-flag {
+  width: 22px;
+  height: 15px;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.fc-badge-club {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
+.fc-badge-club-pill {
+  font-family: var(--font-num);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--shield-accent);
+}
 
 /* Loading */
 .lobby-skeleton { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px; text-align: center; color: var(--text-muted); }
@@ -1173,13 +1285,17 @@ a {
 
 @media (max-width: 480px) {
   .stage-panel .fc-shield { width: 196px; height: 278px; }
-  .stage-panel .fc-shield-inner { padding: 16px 12px 22px; }
+  .stage-panel .fc-official-shield { width: 196px; height: 278px; }
+  .stage-panel .fc-shield-inner { padding: 16px 10px 20px; }
   .stage-panel .fc-shield-header { height: 126px; }
-  .stage-panel .fc-shield-portrait-wrap { width: 128px; height: 136px; }
+  .stage-panel .fc-shield-portrait-wrap { width: 132px; height: 136px; }
+  .stage-panel .fc-shield-portrait-cutout-wrap { width: 138px; height: 138px; }
   .stage-panel .fc-shield-ovr { font-size: 2.55rem; }
-  .stage-panel .fc-shield-name { font-size: 1.18rem; }
-  .stage-panel .fc-shield-stats-2col { gap: 1px 14px; padding: 0 12px; }
-  .stage-panel .fc-st span { font-size: 1rem; }
+  .stage-panel .fc-shield-name { font-size: 1.14rem; }
+  .stage-panel .fc-shield-stats-6col { gap: 1px; padding: 0 2px; }
+  .stage-panel .fc-st6 label { font-size: 0.5rem; }
+  .stage-panel .fc-st6 span { font-size: 0.9rem; }
+  .stage-panel .fc-shield-badges-row { margin-top: 5px; gap: 8px; }
   .stage-panel .fc-shield-mystery-orb { width: 92px; height: 92px; font-size: 2.8rem; }
 }
 

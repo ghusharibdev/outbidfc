@@ -1,6 +1,6 @@
 import { fcMobileData, fcMobilePools } from './fc-mobile-pools';
 import { fc27Data, fc27Pools } from './fc27-pools';
-import type { GameMode, PoolDataset, PoolSummary, PositionGroup } from '../shared/types';
+import type { GameMode, PoolDataset, PoolSummary, PositionGroup, PublicModeMeta } from '../shared/types';
 
 export function getAllPools(): PoolDataset[] {
   return [...fcMobilePools, ...fc27Pools];
@@ -16,6 +16,11 @@ export function getPoolById(poolId: string): PoolDataset | null {
 
 export function getModeMeta(mode: GameMode) {
   return mode === 'fc-mobile' ? fcMobileData.meta : fc27Data.meta;
+}
+
+export function getPublicModeMeta(mode: GameMode): PublicModeMeta {
+  const meta = getModeMeta(mode);
+  return { mode: meta.mode, season: meta.season };
 }
 
 export function summarizePool(pool: PoolDataset): PoolSummary {
@@ -34,7 +39,6 @@ export function summarizePool(pool: PoolDataset): PoolSummary {
     defaultReserve: pool.defaultReserve,
     defaultIncrement: pool.defaultIncrement,
     ovrRange: pool.ovrRange,
-    updatedAt: pool.updatedAt,
     playerCount: pool.players.length,
     counts,
   };

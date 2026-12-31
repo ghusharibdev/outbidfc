@@ -4,7 +4,7 @@
     {
       "name": "FC-Mobile-Team-Selector community cards",
       "url": "https://raw.githubusercontent.com/hughdwill-byte/FC-Mobile-Team-Selector/main/docs/data/cards.json",
-      "enabled": true,
+      "enabled": false,
       "targetPoolId": "fcm-weekly-meta",
       "maxAdd": 16
     }

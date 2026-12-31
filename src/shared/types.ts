@@ -43,6 +43,9 @@ export interface PlayerCard {
   rarity: CardRarity;
   baseValue: number;
   imageUrl?: string;
+  shieldUrl?: string;
+  clubBadgeUrl?: string;
+  nationFlagUrl?: string;
   stats: PlayerStats;
 }
 
@@ -80,9 +83,13 @@ export interface PoolSummary {
   defaultReserve: number;
   defaultIncrement: number;
   ovrRange: string;
-  updatedAt: string;
   playerCount: number;
   counts: Record<PositionGroup, number>;
+}
+
+export interface PublicModeMeta {
+  mode: GameMode;
+  season: string;
 }
 
 export interface PoolFileJson {

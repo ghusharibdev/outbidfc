@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { getModeMeta, getPoolById, getPoolSummaries } from '../data/pools';
+import { getPoolById, getPoolSummaries, getPublicModeMeta } from '../data/pools';
 import {
   renderBlogIndexPage,
   renderBlogPostPage,
@@ -78,29 +78,29 @@ app.get('/pro', (c) => {
       paddleClientToken: c.env.PADDLE_CLIENT_TOKEN ?? '',
       paddleProPriceId: c.env.PADDLE_PRO_PRICE_ID ?? '',
       paddleSetupPriceId: c.env.PADDLE_SETUP_PRICE_ID ?? '',
-      supportEmail: c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com',
+      supportEmail: c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app',
     }),
   );
 });
 
 app.get('/pro/success', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderProSuccessPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+  return c.html(renderProSuccessPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/terms', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderTermsPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+  return c.html(renderTermsPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/privacy', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderPrivacyPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+  return c.html(renderPrivacyPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/refund', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderRefundPage(origin, c.env.SUPPORT_EMAIL ?? 'ghusharibnajam@gmail.com'));
+  return c.html(renderRefundPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 // Signed Paddle Billing v2 Webhook Endpoint (set PADDLE_WEBHOOK_SECRET via Wrangler secret)
@@ -163,11 +163,11 @@ app.get('/api/health', (c) => {
 app.get('/api/pools', (c) => {
   return c.json({
     fcMobile: {
-      meta: getModeMeta('fc-mobile'),
+      meta: getPublicModeMeta('fc-mobile'),
       pools: getPoolSummaries('fc-mobile'),
     },
     fc27: {
-      meta: getModeMeta('fc-27'),
+      meta: getPublicModeMeta('fc-27'),
       pools: getPoolSummaries('fc-27'),
     },
   });
@@ -178,11 +178,12 @@ app.get('/api/pools/:mode', (c) => {
   if (rawMode !== 'fc-mobile' && rawMode !== 'fc-27') {
     const single = getPoolById(rawMode);
     if (!single) return c.json({ error: 'Pool not found' }, 404);
-    return c.json(single);
+    const { updatedAt: _u, ...publicPool } = single;
+    return c.json(publicPool);
   }
   const mode = rawMode as GameMode;
   return c.json({
-    meta: getModeMeta(mode),
+    meta: getPublicModeMeta(mode),
     pools: getPoolSummaries(mode),
   });
 });
