@@ -1168,6 +1168,11 @@ textarea:focus-visible {
   font-family: var(--font-num);
 }
 
+.fc-shield-mystery .fc-shield-stats-6col {
+  margin-bottom: 18px;
+  padding: 0 10px;
+}
+
 .fc-st6 {
   display: flex;
   flex-direction: column;
@@ -1441,6 +1446,7 @@ textarea:focus-visible {
   .stage-panel .fc-shield-ovr { font-size: 2.55rem; }
   .stage-panel .fc-shield-name { font-size: 1.14rem; }
   .stage-panel .fc-shield-stats-6col { gap: 1px; padding: 0 2px; }
+  .stage-panel .fc-shield-mystery .fc-shield-stats-6col { margin-bottom: 16px; padding: 0 8px; }
   .stage-panel .fc-st6 label { font-size: 0.5rem; }
   .stage-panel .fc-st6 span { font-size: 0.9rem; }
   .stage-panel .fc-shield-badges-row { margin-top: 5px; gap: 8px; }
