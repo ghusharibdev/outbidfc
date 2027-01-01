@@ -130,7 +130,7 @@ export function renderHomePage(origin: string): string {
   const faqs = [
     {
       q: 'Is OutbidFC free to play?',
-      a: 'Yes. Standard multiplayer rooms for both FC Mobile and EA FC 27—including Mystery Cards, Steal Tokens, Price Cuts, Chaos Events, AI Bots, and OBS Clean Mode—are completely free with no login required.',
+      a: 'Yes. OutbidFC (also searched as Outbid FC) is completely free for players. Standard multiplayer rooms for both FC Mobile and EA FC 27—including Mystery Cards, Steal Tokens, Price Cuts, Chaos Events, AI Bots, and OBS Clean Mode—require no login.',
     },
     {
       q: 'What makes OutbidFC different from regular football draft websites?',
@@ -304,7 +304,7 @@ export function renderHomePage(origin: string): string {
   </main>`;
 
   return renderPageShell({
-    title: 'OutbidFC — Free FC Mobile & EA FC 27 Auction Game',
+    title: 'OutbidFC (Outbid FC) — FC Mobile & FC 27 Auction Game',
     description:
       'Play free live FC auctions on OutbidFC (Outbid FC) for FC Mobile Season 27 & EA FC 27. Real player cards, mystery reveals, steals, chaos events & OBS mode.',
     canonicalUrl: `${origin}/`,
@@ -324,11 +324,18 @@ export function renderHomePage(origin: string): string {
         '@type': 'Organization',
         name: 'OutbidFC',
         alternateName: ['Outbid FC'],
+        description:
+          'Independent live multiplayer football player auction platform for FC Mobile Season 27 and EA FC 27.',
         url: `${origin}/`,
         sameAs: [
           'https://outbidfc.gumroad.com',
           'https://github.com/ghusharibdev/outbidfc',
         ],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer support',
+          email: 'support@outbidfc.app',
+        },
         logo: {
           '@type': 'ImageObject',
           url: `${origin}/icon-512.png`,
@@ -340,6 +347,7 @@ export function renderHomePage(origin: string): string {
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
         name: 'OutbidFC',
+        alternateName: ['Outbid FC'],
         url: `${origin}/`,
         applicationCategory: 'GameApplication',
         operatingSystem: 'Web',
@@ -1235,16 +1243,18 @@ export function renderRefundPage(origin: string, supportEmail = 'support@outbidf
   });
 }
 
+const STATIC_SITEMAP_LASTMOD = '2027-01-01';
+
 export function renderSitemapXml(origin: string): string {
-  const today = new Date().toISOString().slice(0, 10);
-  const urls: Array<{ loc: string; priority: string; freq: string }> = [
-    { loc: `${origin}/`, priority: '1.0', freq: 'daily' },
-    { loc: `${origin}/fc-mobile`, priority: '0.95', freq: 'daily' },
-    { loc: `${origin}/fc-27`, priority: '0.95', freq: 'weekly' },
-    { loc: `${origin}/blog`, priority: '0.85', freq: 'weekly' },
-    { loc: `${origin}/pro`, priority: '0.75', freq: 'monthly' },
+  const urls: Array<{ loc: string; lastmod: string; priority: string; freq: string }> = [
+    { loc: `${origin}/`, lastmod: STATIC_SITEMAP_LASTMOD, priority: '1.0', freq: 'weekly' },
+    { loc: `${origin}/fc-mobile`, lastmod: STATIC_SITEMAP_LASTMOD, priority: '0.95', freq: 'weekly' },
+    { loc: `${origin}/fc-27`, lastmod: STATIC_SITEMAP_LASTMOD, priority: '0.95', freq: 'weekly' },
+    { loc: `${origin}/blog`, lastmod: STATIC_SITEMAP_LASTMOD, priority: '0.85', freq: 'weekly' },
+    { loc: `${origin}/pro`, lastmod: STATIC_SITEMAP_LASTMOD, priority: '0.75', freq: 'monthly' },
     ...BLOG_POSTS.map((p) => ({
       loc: `${origin}/blog/${p.slug}`,
+      lastmod: p.updatedAt,
       priority: '0.8',
       freq: 'monthly',
     })),
@@ -1253,7 +1263,7 @@ export function renderSitemapXml(origin: string): string {
     .map(
       (u) => `  <url>
     <loc>${escapeHtml(u.loc)}</loc>
-    <lastmod>${today}</lastmod>
+    <lastmod>${escapeHtml(u.lastmod)}</lastmod>
     <changefreq>${u.freq}</changefreq>
     <priority>${u.priority}</priority>
   </url>`,
@@ -1312,7 +1322,7 @@ export function renderLlmsTxt(origin: string): string {
 
 > Free real-time multiplayer football player auction simulator for FC Mobile Season 27 and EA FC 27.
 
-OutbidFC lets friends, Discord leagues, and content creators host live timed player auctions with zero signup required. Features include real EA FC player ratings and cutouts, 4-3-3/4-4-2/4-2-3-1/3-5-2 pitch boards, mystery position reveals, steal tokens (+15% hijack window), unsold price cuts, toggleable chaos events (Transfer Ban, Budget Cut, Sponsor Cash, Luxury Tax, Double Value, Flash Blitz), AI Bot Managers (0–3), custom CSV/JSON pool import, automated tournament simulation, and OBS Clean Mode.
+OutbidFC (also known as Outbid FC, available at ${origin}/) lets friends, Discord leagues, and content creators host live timed player auctions with zero signup required. Features include real EA FC player ratings and cutouts, 4-3-3/4-4-2/4-2-3-1/3-5-2 pitch boards, mystery position reveals, steal tokens (+15% hijack window), unsold price cuts, toggleable chaos events (Transfer Ban, Budget Cut, Sponsor Cash, Luxury Tax, Double Value, Flash Blitz), AI Bot Managers (0–3), custom CSV/JSON pool import, automated tournament simulation, and OBS Clean Mode.
 
 ## Core Pages
 - [OutbidFC Home](${origin}/): Create or join a live multiplayer auction room.

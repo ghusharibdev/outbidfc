@@ -1,11 +1,13 @@
-# OutbidFC — Live FC Mobile & EA FC 27 Player Auction Simulator
+# OutbidFC (Outbid FC) — Live FC Mobile & EA FC 27 Player Auction Simulator
 
-**OutbidFC** is a real-time multiplayer football player auction platform built on **Cloudflare Workers + SQLite Durable Objects + Hono SSR + React 19 + Tailwind CSS v4**.
+**Live site:** [https://outbidfc.app](https://outbidfc.app)
 
-- **`/fc-mobile`** — FC Mobile Season 27 high-OVR promo pools (108–124 OVR), Icons, Rising Stars & Thursday 06:00 AM PKT weekly sync.
-- **`/fc-27`** — EA FC 27 World Cup, UCL & Icons pools with one-click **Chaos Arena Preset**.
-- **`/blog`** — SEO-optimized strategy guides, reset schedules, and creator OBS tutorials.
-- **`/pro`** — Hybrid Creator Pro & League branding page (`$0` community free forever, paid watermark-free OBS branding).
+**OutbidFC** (also known as **Outbid FC**) is a real-time multiplayer football player auction platform built on **Cloudflare Workers + SQLite Durable Objects + Hono SSR + React 19 + Tailwind CSS v4**.
+
+- **[`/fc-mobile`](https://outbidfc.app/fc-mobile)** — FC Mobile Season 27 high-OVR promo pools (108–124 OVR), Icons, Rising Stars & weekly Thursday drops.
+- **[`/fc-27`](https://outbidfc.app/fc-27)** — EA FC 27 World Cup, UCL & Icons pools with one-click **Chaos Arena Preset**.
+- **[`/blog`](https://outbidfc.app/blog)** — Strategy guides, reset schedules, and creator OBS tutorials.
+- **[`/pro`](https://outbidfc.app/pro)** — Hybrid Creator Pro & League branding page (`$0` community free forever, paid watermark-free OBS branding via [Gumroad](https://outbidfc.gumroad.com/l/creator-pro)).
 
 > Unofficial fan-made project. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc. Uses original card graphics and metadata only.
 
@@ -59,5 +61,5 @@ Add these repository secrets under **Settings → Secrets and variables → Acti
 - `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, Account Settings: Read)
 - `CLOUDFLARE_ACCOUNT_ID`
 
-### Enabling Payments on `/pro`
-Set `PRO_CHECKOUT_URL` in `wrangler.jsonc` (e.g., your **Paddle** checkout link for global creators or **Safepay / PayFast** hosted checkout link for local Pakistan JazzCash/Easypaisa/Raast payments) and push to `main`. *(Do not use Lemon Squeezy — closed new sign-ups Nov 2026 and shuts down March 31, 2027.)*
+### Payments on `/pro`
+Live checkout and Merchant of Record billing run through **Gumroad** (`https://outbidfc.gumroad.com/l/creator-pro` and `https://outbidfc.gumroad.com/l/custom-event-setup`), configured via public vars in `wrangler.jsonc` with server-side reconciliation at `POST /api/webhooks/gumroad`.

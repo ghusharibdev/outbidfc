@@ -31,6 +31,7 @@ import {
   renderPrivacyPage,
   renderProPage,
   renderProSuccessPage,
+  renderSitemapXml,
 } from '../src/worker/pages';
 import type { ManagerState } from '../src/shared/types';
 
@@ -440,8 +441,14 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
     expect(await sha256Hex('outbidfc-test')).toBe(await sha256Hex('outbidfc-test'));
 
     const home = renderHomePage('https://outbidfc.app');
-    expect(home).toContain('<title>OutbidFC — Free FC Mobile &amp; EA FC 27 Auction Game</title>');
+    expect(home).toContain('<title>OutbidFC (Outbid FC) — FC Mobile &amp; FC 27 Auction Game</title>');
     expect(home).toContain('"sameAs":["https://outbidfc.gumroad.com","https://github.com/ghusharibdev/outbidfc"]');
+    expect(home).toContain('"contactType":"customer support"');
+    expect(home).toContain('OutbidFC (also searched as Outbid FC)');
+
+    const sitemap = renderSitemapXml('https://outbidfc.app');
+    expect(sitemap).toContain('<lastmod>2027-01-01</lastmod>');
+    expect(sitemap).toContain('<lastmod>2026-12-31</lastmod>');
 
     const fcm = renderModePage('https://outbidfc.app', 'fc-mobile');
     const fc27 = renderModePage('https://outbidfc.app', 'fc-27');
