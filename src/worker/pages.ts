@@ -169,7 +169,7 @@ export function renderHomePage(origin: string): string {
           <div class="hero-copy">
             <div class="eyebrow">
               <span class="live-dot"></span>
-              Live Multiplayer Auction Arena
+              OutbidFC · Live Multiplayer Auction Arena
             </div>
             <h1 class="hero-title">
               The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
@@ -304,7 +304,7 @@ export function renderHomePage(origin: string): string {
   </main>`;
 
   return renderPageShell({
-    title: 'OutbidFC — Free FC Auction Game for FC Mobile & EA FC 27',
+    title: 'OutbidFC — Free FC Mobile & EA FC 27 Auction Game',
     description:
       'Play free live FC auctions on OutbidFC (Outbid FC) for FC Mobile Season 27 & EA FC 27. Real player cards, mystery reveals, steals, chaos events & OBS mode.',
     canonicalUrl: `${origin}/`,
@@ -323,7 +323,12 @@ export function renderHomePage(origin: string): string {
         '@context': 'https://schema.org',
         '@type': 'Organization',
         name: 'OutbidFC',
+        alternateName: ['Outbid FC'],
         url: `${origin}/`,
+        sameAs: [
+          'https://outbidfc.gumroad.com',
+          'https://github.com/ghusharibdev/outbidfc',
+        ],
         logo: {
           '@type': 'ImageObject',
           url: `${origin}/icon-512.png`,
@@ -452,8 +457,8 @@ export function renderModePage(origin: string, mode: GameMode): string {
 
   return renderPageShell({
     title: isMobile
-      ? 'FC Mobile Auction Simulator (Season 27) — Live Multiplayer | OutbidFC'
-      : 'EA FC 27 Player Auction Game — Live Multiplayer Bidding | OutbidFC',
+      ? 'FC Mobile Auction Game (Season 27) | OutbidFC'
+      : 'EA FC 27 Player Auction Game | OutbidFC',
     description: isMobile
       ? 'Host live FC Mobile Season 27 player auctions with 108–124 OVR promo cards, Icons, mystery reveals, steal tokens, chaos events & custom CSV pool import.'
       : 'Play free EA FC 27 multiplayer player auctions with Official Stars, UCL Live & Icons pools. Real FC cards, mystery reveals, steals, chaos events & OBS mode.',
@@ -570,7 +575,7 @@ export function renderBlogIndexPage(origin: string): string {
   </main>`;
 
   return renderPageShell({
-    title: 'FC Mobile & EA FC 27 Auction Guides & Strategy Blog | OutbidFC',
+    title: 'FC Mobile & FC 27 Auction Guides | OutbidFC',
     description:
       'Guides on hosting FC Mobile Season 27 player auctions, EA FC 27 live auction rules, weekly Thursday drops, bidding strategies, and OBS overlays.',
     canonicalUrl: `${origin}/blog`,
@@ -822,12 +827,12 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
           <div class="pricing-price">$0<span> / forever</span></div>
           <p class="card-desc pricing-desc">Everything friends and leagues need to run live FC Mobile &amp; FC 27 auctions.</p>
           <ul class="pricing-list">
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Unlimited live rooms (up to 8 managers)</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Both FC Mobile &amp; EA FC 27 modes</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Mystery Cards, Steals &amp; Chaos Events</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>AI Bot Managers (0–3) for solo play</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom CSV/JSON pool importer</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>OBS Clean Mode (subtle watermark)</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Unlimited live rooms (up to 8 managers)</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Both FC Mobile &amp; EA FC 27 modes</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Mystery Cards, Steals &amp; Chaos Events</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>AI Bot Managers (0–3) for solo play</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Custom CSV/JSON pool importer</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>OBS Clean Mode (subtle watermark)</span></li>
           </ul>
           <div class="pricing-footer">
             <a href="/fc-mobile#create-room" class="btn btn-secondary btn-lg btn-block">Play Free Now</a>
@@ -841,12 +846,12 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
           <div class="pricing-price">$9<span> / month</span></div>
           <p class="card-desc pricing-desc">Turn your auctions into a custom-branded broadcast show in minutes.</p>
           <ul class="pricing-list">
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Everything in Community Free</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Remove OutbidFC watermark in OBS Mode</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom channel name &amp; brand accent</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Save unlimited pools &amp; rule presets</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>High-res summary &amp; thumbnail export</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Priority Thursday promo pack updates</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Everything in Community Free</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Remove OutbidFC watermark in OBS Mode</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Custom channel name &amp; brand accent</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Save unlimited pools &amp; rule presets</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>High-res summary &amp; thumbnail export</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Priority Thursday promo pack updates</span></li>
           </ul>
           <div class="pricing-footer">
             ${proCtaHtml}
@@ -859,10 +864,10 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
           <div class="pricing-price">$49<span> one-time</span></div>
           <p class="card-desc pricing-desc">Bespoke tournament branding for YouTube collaborations &amp; Discord seasons.</p>
           <ul class="pricing-list">
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Custom theme &amp; tournament header</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Pre-loaded league roster &amp; ratings JSON</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Sponsor logo placement on OBS stage</span></li>
-            <li><span class="check-icon" aria-hidden="true">✓</span><span>Dedicated setup walkthrough</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Custom theme &amp; tournament header</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Pre-loaded league roster &amp; ratings JSON</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Sponsor logo placement on OBS stage</span></li>
+            <li><span class="check-icon" aria-hidden="true">✓</span> <span>Dedicated setup walkthrough</span></li>
           </ul>
           <div class="pricing-footer">
             ${setupCtaHtml}
@@ -918,13 +923,12 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
         <div id="pro-claim-status" class="checkout-status" role="status" aria-live="polite" hidden></div>
 
         <div id="pro-key-result" hidden>
-          <div class="field-label" style="margin-bottom:6px;">Your Creator Pro Key</div>
+          <div class="field-label" style="margin-bottom:6px;">Creator Pro Status</div>
           <div class="pro-key-box">
-            <span id="pro-key-value" class="tabular"></span>
-            <button type="button" id="pro-copy-btn" class="btn btn-secondary btn-sm">Copy Key</button>
+            <span id="pro-key-value">Active on This Device</span>
           </div>
           <p class="pricing-micro" id="pro-key-meta" style="margin-top:10px;"></p>
-          <p class="pricing-micro" style="margin-top:6px;">Saved in this browser. Inside any live room, click <strong>Brand</strong> to set your channel name, accent color, and copy your clean OBS URL.</p>
+          <p class="pricing-micro" style="margin-top:6px;">Secured with an encrypted HttpOnly session (max 3 devices). Inside any live room, click <strong>Brand</strong> to set your channel name, accent color, and copy or rotate your clean OBS URL.</p>
         </div>
 
         <form id="pro-activate-form" class="pro-activate-form" novalidate>
@@ -941,6 +945,9 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
             />
             <button type="submit" id="pro-activate-btn" class="btn btn-primary btn-md">Activate</button>
           </div>
+          <button type="button" id="pro-reset-devices-btn" class="btn btn-amber btn-md" style="margin-top:10px;width:100%;" hidden>
+            Reset Other Devices &amp; Activate Here
+          </button>
         </form>
       </div>
 
@@ -955,15 +962,14 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
   </main>
   <script>
     (function () {
-      var STORAGE_KEY = 'outbidfc_pro_key';
       var statusEl = document.getElementById('pro-claim-status');
       var resultEl = document.getElementById('pro-key-result');
       var keyEl = document.getElementById('pro-key-value');
       var metaEl = document.getElementById('pro-key-meta');
-      var copyBtn = document.getElementById('pro-copy-btn');
       var form = document.getElementById('pro-activate-form');
       var input = document.getElementById('pro-activate-input');
-      var submitBtn = document.getElementById('pro-activate-btn');
+      var resetBtn = document.getElementById('pro-reset-devices-btn');
+      var pendingKey = '';
 
       function setStatus(msg, tone) {
         if (!statusEl) return;
@@ -972,50 +978,52 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
         statusEl.hidden = !msg;
       }
 
-      function saveKey(key) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, key);
-        } catch (e) {}
-      }
-
-      function readKey() {
-        try {
-          return window.localStorage.getItem(STORAGE_KEY) || '';
-        } catch (e) {
-          return '';
-        }
-      }
-
-      function showKey(key, plan, active) {
+      function showActive(plan, activeDevices, maxDevices) {
         if (!resultEl || !keyEl || !metaEl) return;
-        keyEl.textContent = key;
-        metaEl.textContent = active
-          ? (plan === 'setup' ? 'Custom Event Setup — Active' : 'Creator Pro — Active')
-          : 'License status is inactive. Check your subscription or contact support.';
+        keyEl.textContent = plan === 'setup' ? 'Custom Event Setup — Active' : 'Creator Pro — Active';
+        metaEl.textContent = typeof activeDevices === 'number'
+          ? 'Active on ' + activeDevices + ' / ' + (maxDevices || 3) + ' devices.'
+          : 'Active on this device.';
         resultEl.hidden = false;
-        if (active) saveKey(key);
+        if (resetBtn) resetBtn.hidden = true;
       }
 
-      if (copyBtn && keyEl) {
-        copyBtn.addEventListener('click', function () {
-          var val = keyEl.textContent || '';
-          if (!val) return;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(val).catch(function () {});
-          }
-          copyBtn.textContent = 'Copied';
-          setTimeout(function () { copyBtn.textContent = 'Copy Key'; }, 1600);
-        });
+      function activateKey(key, replaceOldest) {
+        pendingKey = key;
+        setStatus('Activating Creator Pro on this device…', 'info');
+        fetch('/api/pro/activate', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key, replaceOldest: Boolean(replaceOldest) })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+          .then(function (res) {
+            if (res.status === 409 && res.data && res.data.code === 'DEVICE_LIMIT') {
+              setStatus(res.data.error || 'Device limit reached (max 3 devices).', 'info');
+              if (resetBtn) resetBtn.hidden = false;
+              return;
+            }
+            if (res.data && res.data.active) {
+              setStatus('Creator Pro unlocked! An encrypted session is now active in this browser.', 'ok');
+              showActive(res.data.plan || 'pro', res.data.activeDevices, res.data.maxDevices);
+              if (input) input.value = '';
+            } else {
+              setStatus((res.data && res.data.error) || 'That key was not found or is no longer active.', 'info');
+            }
+          })
+          .catch(function () {
+            setStatus('Could not activate key right now. Please try again.', 'info');
+          });
       }
 
       function pollClaim(txn, triesLeft) {
-        setStatus('Confirming your Paddle payment and issuing your key…', 'info');
+        setStatus('Confirming your payment and issuing your key…', 'info');
         fetch('/api/pro/claim?txn=' + encodeURIComponent(txn))
           .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
           .then(function (res) {
             if (res.data && res.data.found && res.data.licenseKey) {
-              setStatus('Creator Pro unlocked! Your key is ready and saved in this browser.', 'ok');
-              showKey(res.data.licenseKey, res.data.plan || 'pro', Boolean(res.data.active));
+              activateKey(res.data.licenseKey, false);
               return;
             }
             if (res.status === 400) {
@@ -1025,7 +1033,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
             if (triesLeft > 1) {
               setTimeout(function () { pollClaim(txn, triesLeft - 1); }, 1500);
             } else {
-              setStatus('Your payment is still syncing. Paste your transaction ID below in a moment, or email ${escapeHtml(email)}.', 'info');
+              setStatus('Your payment is still syncing. Paste your key below in a moment, or email ${escapeHtml(email)}.', 'info');
             }
           })
           .catch(function () {
@@ -1037,28 +1045,13 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
           });
       }
 
-      function verifyKey(key) {
-        setStatus('Verifying your Creator Pro key…', 'info');
-        fetch('/api/pro/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: key })
-        })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            if (data && data.active) {
-              setStatus('Creator Pro key verified and saved in this browser.', 'ok');
-              showKey(key.toUpperCase(), data.plan || 'pro', true);
-            } else {
-              setStatus('That key was not found or is no longer active.', 'info');
-            }
-          })
-          .catch(function () {
-            setStatus('Could not verify key right now. Please try again.', 'info');
-          });
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          if (pendingKey) activateKey(pendingKey, true);
+        });
       }
 
-      if (form && input && submitBtn) {
+      if (form && input) {
         form.addEventListener('submit', function (e) {
           e.preventDefault();
           var val = (input.value || '').trim();
@@ -1069,19 +1062,26 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
           if (/^txn_/i.test(val)) {
             pollClaim(val, 6);
           } else {
-            verifyKey(val.toUpperCase());
+            activateKey(val.toUpperCase(), false);
           }
         });
       }
 
       var params = new URLSearchParams(window.location.search);
       var txnParam = (params.get('txn') || '').trim();
-      var existingKey = readKey();
       if (txnParam) {
         if (input) input.value = txnParam;
         pollClaim(txnParam, 10);
-      } else if (existingKey) {
-        verifyKey(existingKey);
+      } else {
+        fetch('/api/pro/session', { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && data.active) {
+              setStatus('Creator Pro is active on this device.', 'ok');
+              showActive(data.plan || 'pro', data.activeDevices, data.maxDevices);
+            }
+          })
+          .catch(function () {});
       }
     })();
   </script>`;

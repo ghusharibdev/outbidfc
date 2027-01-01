@@ -36,6 +36,8 @@ export interface ParsedGumroadPing {
 
 export const LICENSE_KEY_REGEX = /^OFC-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
 export const GUMROAD_KEY_REGEX = /^[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}$/;
+export const OBS_TOKEN_REGEX = /^obs_[a-f0-9]{24,48}$/;
+export const SESSION_TOKEN_REGEX = /^ses_[a-f0-9]{32,64}$/;
 export const DEFAULT_ACCENT = '#10b981';
 const KEY_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -46,6 +48,27 @@ export function normalizeLicenseKey(raw: unknown): string {
 
 export function isValidLicenseKey(raw: string): boolean {
   return LICENSE_KEY_REGEX.test(raw) || GUMROAD_KEY_REGEX.test(raw);
+}
+
+export function generateOpaqueToken(prefix: 'obs_' | 'ses_', byteLen = 24): string {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return `${prefix}${hex}`;
+}
+
+export async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const bytes = new Uint8Array(hash);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return hex;
 }
 
 export function generateLicenseKey(): string {

@@ -80,6 +80,8 @@ interface WsAttachment {
   managerId: string | null;
   name: string;
   isSpectator: boolean;
+  msgWindowStart?: number;
+  msgCount?: number;
 }
 
 const BOT_NAMES = ['TacticBot', 'GafferAI', 'ScoutBot'];
@@ -475,6 +477,9 @@ export class AuctionRoom extends DurableObject<Env> {
       if (!s) {
         return new Response('Room not found', { status: 404 });
       }
+      if (this.ctx.getWebSockets().length >= 40) {
+        return new Response('Room connection limit reached', { status: 429 });
+      }
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server);
@@ -503,6 +508,28 @@ export class AuctionRoom extends DurableObject<Env> {
       this.sendTo(ws, { type: 'error', message: 'Room no longer exists.' });
       return;
     }
+    const rawLen = typeof raw === 'string' ? raw.length : raw.byteLength;
+    if (rawLen > 8192) {
+      this.sendTo(ws, { type: 'error', message: 'Message payload too large.' });
+      return;
+    }
+    const att = (ws.deserializeAttachment() as WsAttachment | null) ?? {
+      managerId: null,
+      name: 'Guest',
+      isSpectator: true,
+    };
+    const nowMs = Date.now();
+    const winStart = att.msgWindowStart ?? nowMs;
+    const withinWin = nowMs - winStart < 2000;
+    const nextCount = withinWin ? (att.msgCount ?? 0) + 1 : 1;
+    att.msgWindowStart = withinWin ? winStart : nowMs;
+    att.msgCount = nextCount;
+    ws.serializeAttachment(att);
+    if (nextCount > 25) {
+      this.sendTo(ws, { type: 'error', message: 'Slow down — too many actions sent.' });
+      return;
+    }
+
     let msg: ClientWsMessage;
     try {
       const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
@@ -511,12 +538,6 @@ export class AuctionRoom extends DurableObject<Env> {
       this.sendTo(ws, { type: 'error', message: 'Invalid message payload.' });
       return;
     }
-
-    const att = (ws.deserializeAttachment() as WsAttachment | null) ?? {
-      managerId: null,
-      name: 'Guest',
-      isSpectator: true,
-    };
 
     switch (msg.type) {
       case 'join': {

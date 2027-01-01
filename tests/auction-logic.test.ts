@@ -10,13 +10,17 @@ import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import {
   LICENSE_KEY_REGEX,
+  OBS_TOKEN_REGEX,
+  SESSION_TOKEN_REGEX,
   evaluateGumroadPurchase,
   generateLicenseKey,
+  generateOpaqueToken,
   isValidLicenseKey,
   parseGumroadPing,
   parsePaddleEvent,
   sanitizeChannelName,
   sanitizeHexColor,
+  sha256Hex,
 } from '../src/shared/license';
 import {
   renderBlogIndexPage,
@@ -422,7 +426,29 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
     const successHtml = renderProSuccessPage('https://outbidfc.app', 'support@outbidfc.app');
     expect(successHtml).toContain('id="pro-activate-form"');
     expect(successHtml).toContain('/api/pro/claim?txn=');
-    expect(successHtml).toContain('/api/pro/verify');
+    expect(successHtml).toContain('/api/pro/activate');
+    expect(successHtml).toContain('/api/pro/session');
+    expect(successHtml).not.toMatch(/localStorage/i);
+  });
+
+  it('generates valid opaque session/OBS tokens, hashes deterministically, and tightens SEO titles', async () => {
+    const obsTok = generateOpaqueToken('obs_', 16);
+    const sesTok = generateOpaqueToken('ses_', 24);
+    expect(obsTok).toMatch(OBS_TOKEN_REGEX);
+    expect(sesTok).toMatch(SESSION_TOKEN_REGEX);
+    expect(await sha256Hex('outbidfc-test')).toMatch(/^[a-f0-9]{64}$/);
+    expect(await sha256Hex('outbidfc-test')).toBe(await sha256Hex('outbidfc-test'));
+
+    const home = renderHomePage('https://outbidfc.app');
+    expect(home).toContain('<title>OutbidFC — Free FC Mobile &amp; EA FC 27 Auction Game</title>');
+    expect(home).toContain('"sameAs":["https://outbidfc.gumroad.com","https://github.com/ghusharibdev/outbidfc"]');
+
+    const fcm = renderModePage('https://outbidfc.app', 'fc-mobile');
+    const fc27 = renderModePage('https://outbidfc.app', 'fc-27');
+    const blog = renderBlogIndexPage('https://outbidfc.app');
+    expect(fcm).toContain('<title>FC Mobile Auction Game (Season 27) | OutbidFC</title>');
+    expect(fc27).toContain('<title>EA FC 27 Player Auction Game | OutbidFC</title>');
+    expect(blog).toContain('<title>FC Mobile &amp; FC 27 Auction Guides | OutbidFC</title>');
   });
 
   it('validates Gumroad license keys, evaluates purchases, parses pings, and renders overlay links', () => {

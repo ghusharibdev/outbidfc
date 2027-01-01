@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { getPoolById, getPoolSummaries, getPublicModeMeta } from '../data/pools';
 import {
   renderBlogIndexPage,
@@ -19,11 +19,14 @@ import {
 import { verifyPaddleSignature } from './paddle-webhook';
 import {
   GUMROAD_KEY_REGEX,
+  OBS_TOKEN_REGEX,
+  SESSION_TOKEN_REGEX,
   evaluateGumroadPurchase,
   isValidLicenseKey,
   normalizeLicenseKey,
   parseGumroadPing,
   parsePaddleEvent,
+  sha256Hex,
   type GumroadPurchaseEval,
   type LicenseStatus,
 } from '../shared/license';
@@ -34,6 +37,26 @@ export { AuctionRoom } from './auction-room';
 export { LicenseStore } from './license-store';
 
 const ROOM_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const SESSION_COOKIE_NAME = 'outbidfc_pro_session';
+const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
+const MAX_DEVICES = 3;
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+const GUMROAD_VERIFY_URL = 'https://api.gumroad.com/v2/licenses/verify';
+const GUMROAD_CACHE_TTL_MS = 15 * 60 * 1000;
+const TXN_ID_REGEX = /^txn_[a-z0-9]{10,48}$/i;
+
+const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://gumroad.com https://assets.gumroad.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://gumroad.com https://assets.gumroad.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https://ratings-images-prod.pulse.ea.com https://drop-assets.ea.com https://upload.wikimedia.org https://flagcdn.com https://public-files.gumroad.com https://assets.gumroad.com https://*.gumroad.com",
+  "connect-src 'self' wss: https://api.gumroad.com",
+  "frame-src 'self' https://gumroad.com https://*.gumroad.com",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self' https://gumroad.com https://*.gumroad.com",
+].join('; ');
 
 function generateRoomCode(): string {
   const bytes = new Uint8Array(6);
@@ -45,9 +68,109 @@ function generateRoomCode(): string {
   return code;
 }
 
+function readCookie(cookieHeader: string | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    if (key === name) {
+      return decodeURIComponent(part.slice(eq + 1).trim());
+    }
+  }
+  return null;
+}
+
+function buildSessionCookie(token: string, secure: boolean): string {
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SEC}${secure ? '; Secure' : ''}`;
+}
+
+function clearSessionCookie(secure: boolean): string {
+  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+}
+
+function isSameOriginRequest(req: Request): boolean {
+  const reqOrigin = new URL(req.url).origin;
+  const originHeader = req.headers.get('origin');
+  if (originHeader) {
+    try {
+      return new URL(originHeader).origin === reqOrigin;
+    } catch {
+      return false;
+    }
+  }
+  const refererHeader = req.headers.get('referer');
+  if (refererHeader) {
+    try {
+      return new URL(refererHeader).origin === reqOrigin;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function enforceRateLimit(
+  c: Context<{ Bindings: Env }>,
+  bucket: string,
+  limit: number,
+  windowMs: number,
+): Promise<Response | null> {
+  const ip = c.req.header('cf-connecting-ip') ?? 'unknown';
+  const ipHash = await sha256Hex(ip);
+  const store = c.env.LICENSES.getByName('global');
+  const check = await store.checkRateLimit(`${bucket}:${ipHash.slice(0, 24)}`, limit, windowMs);
+  if (!check.allowed) {
+    c.header('Retry-After', String(check.retryAfterSec));
+    return c.json({ error: 'Too many requests. Please slow down and try again shortly.' }, 429);
+  }
+  return null;
+}
+
+async function verifySingleGumroadProduct(
+  productId: string,
+  licenseKey: string,
+  proProductId: string,
+  setupProductId: string,
+): Promise<GumroadPurchaseEval> {
+  try {
+    const body = new URLSearchParams({
+      product_id: productId,
+      license_key: licenseKey,
+      increment_uses_count: 'false',
+    });
+    const res = await fetch(GUMROAD_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const data = await res.json();
+    return evaluateGumroadPurchase(data, proProductId, setupProductId);
+  } catch {
+    return { valid: false, active: false, status: 'canceled' };
+  }
+}
+
+async function verifyWithGumroadApi(
+  licenseKey: string,
+  proProductId: string,
+  setupProductId: string,
+): Promise<GumroadPurchaseEval> {
+  if (proProductId) {
+    const res = await verifySingleGumroadProduct(proProductId, licenseKey, proProductId, setupProductId);
+    if (res.valid) return res;
+  }
+  if (setupProductId) {
+    const res = await verifySingleGumroadProduct(setupProductId, licenseKey, proProductId, setupProductId);
+    if (res.valid) return res;
+  }
+  return { valid: false, active: false, status: 'canceled' };
+}
+
 const app = new Hono<{ Bindings: Env }>();
 
-// Canonical 301 redirects (apex HTTPS only) + clear cached QUIC Alt-Svc + cache policies
+// Canonical 301 redirects (apex HTTPS only) + security headers + Alt-Svc clear + cache policies
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url);
   if (
@@ -59,6 +182,12 @@ app.use('*', async (c, next) => {
   await next();
   // Evict previously cached HTTP/3 Alt-Svc hints on mobile networks that drop UDP/443
   c.header('Alt-Svc', 'clear');
+  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'SAMEORIGIN');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  c.header('Content-Security-Policy', CSP_HEADER);
   if (!c.res.headers.has('Cache-Control')) {
     const p = url.pathname;
     if (p.startsWith('/room/') || p.startsWith('/api/')) {
@@ -155,8 +284,7 @@ app.get('/refund', (c) => {
   return c.html(renderRefundPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
-// Signed Paddle Billing v2 Webhook Endpoint (set PADDLE_WEBHOOK_SECRET via Wrangler secret)
-const MAX_WEBHOOK_BYTES = 256 * 1024;
+// Legacy signed Paddle Billing v2 Webhook Endpoint (protected by PADDLE_WEBHOOK_SECRET)
 app.post('/api/webhooks/paddle', async (c) => {
   const secret = (c.env as unknown as Record<string, string | undefined>).PADDLE_WEBHOOK_SECRET;
   if (!secret) {
@@ -209,52 +337,12 @@ app.post('/api/webhooks/paddle', async (c) => {
   }
 });
 
-// Gumroad License Verification Helper (reconciles directly with Gumroad API v2)
-const GUMROAD_VERIFY_URL = 'https://api.gumroad.com/v2/licenses/verify';
-const GUMROAD_CACHE_TTL_MS = 15 * 60 * 1000;
-
-async function verifySingleGumroadProduct(
-  productId: string,
-  licenseKey: string,
-  proProductId: string,
-  setupProductId: string,
-): Promise<GumroadPurchaseEval> {
-  try {
-    const body = new URLSearchParams({
-      product_id: productId,
-      license_key: licenseKey,
-      increment_uses_count: 'false',
-    });
-    const res = await fetch(GUMROAD_VERIFY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    const data = await res.json();
-    return evaluateGumroadPurchase(data, proProductId, setupProductId);
-  } catch {
-    return { valid: false, active: false, status: 'canceled' };
-  }
-}
-
-async function verifyWithGumroadApi(
-  licenseKey: string,
-  proProductId: string,
-  setupProductId: string,
-): Promise<GumroadPurchaseEval> {
-  if (proProductId) {
-    const res = await verifySingleGumroadProduct(proProductId, licenseKey, proProductId, setupProductId);
-    if (res.valid) return res;
-  }
-  if (setupProductId) {
-    const res = await verifySingleGumroadProduct(setupProductId, licenseKey, proProductId, setupProductId);
-    if (res.valid) return res;
-  }
-  return { valid: false, active: false, status: 'canceled' };
-}
-
-// Gumroad Ping Webhook Endpoint (reconciles sales & refunds directly against Gumroad API v2)
+// Gumroad Ping Webhook Endpoint
+// Security: NEVER trust unsigned Ping fields to grant OR revoke licenses—always reconcile strictly against Gumroad API v2!
 app.post('/api/webhooks/gumroad', async (c) => {
+  const limited = await enforceRateLimit(c, 'wh_gumroad', 60, 60_000);
+  if (limited) return limited;
+
   const expectedSellerId = (c.env.GUMROAD_SELLER_ID ?? '').trim();
   if (!expectedSellerId) {
     return c.json({ error: 'Gumroad seller ID not configured' }, 503);
@@ -276,23 +364,19 @@ app.post('/api/webhooks/gumroad', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  let status: string = 'acknowledged';
+  let status: string = 'ignored';
   if (parsed.licenseKey && isValidLicenseKey(parsed.licenseKey)) {
     const verified = await verifyWithGumroadApi(parsed.licenseKey, proProductId, setupProductId);
-    let nextStatus: LicenseStatus = verified.valid ? verified.status : 'canceled';
-    if (parsed.revoked) nextStatus = 'canceled';
-    else if (parsed.pastDue && nextStatus === 'active') nextStatus = 'past_due';
-
-    if (verified.valid || parsed.revoked || parsed.pastDue) {
+    if (verified.valid) {
       const store = c.env.LICENSES.getByName('global');
       await store.upsertVerifiedLicense({
         licenseKey: parsed.licenseKey,
         plan: verified.plan ?? parsed.plan,
-        status: nextStatus,
+        status: verified.status as LicenseStatus,
         transactionId: verified.saleId ?? parsed.saleId,
         subscriptionId: verified.subscriptionId ?? parsed.subscriptionId,
       });
-      status = nextStatus;
+      status = verified.status;
     } else {
       status = 'unverified';
     }
@@ -308,10 +392,63 @@ app.post('/api/webhooks/gumroad', async (c) => {
   return c.json({ received: true, resource: parsed.resourceName || 'ping', status }, 200);
 });
 
-// Creator Pro License Claim, Verification & Branding Preferences
-const TXN_ID_REGEX = /^txn_[a-z0-9]{10,48}$/i;
+// Helper to verify/refresh a license key against Gumroad API when stale or uncached
+async function resolveAndRefreshLicense(
+  c: Context<{ Bindings: Env }>,
+  key: string,
+): Promise<{
+  active: boolean;
+  plan?: 'pro' | 'setup';
+  status?: LicenseStatus;
+  channelName?: string;
+  accentColor?: string;
+  obsToken?: string;
+}> {
+  const store = c.env.LICENSES.getByName('global');
+  const cached = await store.verifyKey(key);
 
+  if (GUMROAD_KEY_REGEX.test(key)) {
+    const isStale = !cached.updatedAt || Date.now() - cached.updatedAt > GUMROAD_CACHE_TTL_MS;
+    if (isStale) {
+      const proProductId = (c.env.GUMROAD_PRO_PRODUCT_ID ?? '').trim();
+      const setupProductId = (c.env.GUMROAD_SETUP_PRODUCT_ID ?? '').trim();
+      const verified = await verifyWithGumroadApi(key, proProductId, setupProductId);
+      if (verified.valid) {
+        const updated = await store.upsertVerifiedLicense({
+          licenseKey: key,
+          plan: verified.plan ?? 'pro',
+          status: verified.status,
+          transactionId: verified.saleId,
+          subscriptionId: verified.subscriptionId,
+        });
+        return {
+          active: updated.active,
+          plan: updated.plan,
+          status: updated.status,
+          channelName: updated.channelName,
+          accentColor: updated.accentColor,
+          obsToken: updated.obsToken,
+        };
+      }
+      return { active: false };
+    }
+  }
+
+  return {
+    active: cached.active,
+    plan: cached.plan,
+    status: cached.status,
+    channelName: cached.channelName,
+    accentColor: cached.accentColor,
+    obsToken: cached.obsToken,
+  };
+}
+
+// Creator Pro License Claim (legacy Paddle txn_...)
 app.get('/api/pro/claim', async (c) => {
+  const limited = await enforceRateLimit(c, 'pro_claim', 20, 10 * 60_000);
+  if (limited) return limited;
+
   const txn = (c.req.query('txn') ?? '').trim();
   if (!TXN_ID_REGEX.test(txn)) {
     return c.json({ found: false, error: 'Invalid transaction ID format' }, 400);
@@ -324,52 +461,165 @@ app.get('/api/pro/claim', async (c) => {
   return c.json(result, 200);
 });
 
+// Activate a license key into an HttpOnly device-limited session (max 3 devices)
+app.post('/api/pro/activate', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.json({ active: false, error: 'Cross-origin request blocked.' }, 403);
+  }
+  const limited = await enforceRateLimit(c, 'pro_activate', 10, 10 * 60_000);
+  if (limited) return limited;
+
+  try {
+    const body = (await c.req.json()) as { key?: unknown; replaceOldest?: unknown };
+    const key = normalizeLicenseKey(body.key);
+    if (!isValidLicenseKey(key)) {
+      return c.json({ active: false, error: 'Invalid license key format.' }, 400);
+    }
+
+    const resolved = await resolveAndRefreshLicense(c, key);
+    if (!resolved.active) {
+      return c.json({ active: false, error: 'License key not found or inactive.' }, 200);
+    }
+
+    const store = c.env.LICENSES.getByName('global');
+    const created = await store.createSession(key, Boolean(body.replaceOldest), MAX_DEVICES);
+    if (!created.ok) {
+      const statusCode = created.code === 'DEVICE_LIMIT' ? 409 : 403;
+      return c.json(
+        {
+          active: false,
+          code: created.code,
+          activeDevices: created.activeDevices,
+          maxDevices: created.maxDevices,
+          error: created.error,
+        },
+        statusCode,
+      );
+    }
+
+    const isSecure = new URL(c.req.url).protocol === 'https:';
+    c.header('Set-Cookie', buildSessionCookie(created.sessionToken!, isSecure));
+    return c.json(
+      {
+        active: true,
+        plan: created.plan,
+        status: created.status,
+        channelName: created.channelName,
+        accentColor: created.accentColor,
+        obsToken: created.obsToken,
+        activeDevices: created.activeDevices,
+        maxDevices: created.maxDevices,
+      },
+      200,
+    );
+  } catch {
+    return c.json({ active: false, error: 'Invalid request body.' }, 400);
+  }
+});
+
+// Check current HttpOnly Pro session OR read-only ?obsToken=obs_... OBS Browser Source token
+app.get('/api/pro/session', async (c) => {
+  const obsParam = (c.req.query('obsToken') ?? '').trim();
+  const store = c.env.LICENSES.getByName('global');
+
+  if (obsParam) {
+    const limited = await enforceRateLimit(c, 'pro_obs', 60, 60_000);
+    if (limited) return limited;
+    if (!OBS_TOKEN_REGEX.test(obsParam)) {
+      return c.json({ active: false }, 200);
+    }
+    const obsRow = await store.getByObsToken(obsParam);
+    if (!obsRow.found) return c.json({ active: false }, 200);
+
+    let active = obsRow.active;
+    let status = obsRow.status;
+    let plan = obsRow.plan;
+    if (
+      obsRow.licenseKeyForRevalidate &&
+      GUMROAD_KEY_REGEX.test(obsRow.licenseKeyForRevalidate) &&
+      (!obsRow.updatedAt || Date.now() - obsRow.updatedAt > GUMROAD_CACHE_TTL_MS)
+    ) {
+      const refreshed = await resolveAndRefreshLicense(c, obsRow.licenseKeyForRevalidate);
+      active = refreshed.active;
+      status = refreshed.status;
+      plan = refreshed.plan;
+    }
+
+    return c.json(
+      {
+        active,
+        plan,
+        status,
+        channelName: obsRow.channelName,
+        accentColor: obsRow.accentColor,
+      },
+      200,
+    );
+  }
+
+  const sessionToken = readCookie(c.req.header('cookie'), SESSION_COOKIE_NAME);
+  if (!sessionToken || !SESSION_TOKEN_REGEX.test(sessionToken)) {
+    return c.json({ active: false }, 200);
+  }
+
+  const session = await store.getSession(sessionToken);
+  if (!session.found) {
+    const isSecure = new URL(c.req.url).protocol === 'https:';
+    c.header('Set-Cookie', clearSessionCookie(isSecure));
+    return c.json({ active: false }, 200);
+  }
+
+  let active = session.active;
+  let status = session.status;
+  let plan = session.plan;
+  if (
+    session.licenseKeyForRevalidate &&
+    GUMROAD_KEY_REGEX.test(session.licenseKeyForRevalidate) &&
+    (!session.updatedAt || Date.now() - session.updatedAt > GUMROAD_CACHE_TTL_MS)
+  ) {
+    const refreshed = await resolveAndRefreshLicense(c, session.licenseKeyForRevalidate);
+    active = refreshed.active;
+    status = refreshed.status;
+    plan = refreshed.plan;
+  }
+
+  return c.json(
+    {
+      active,
+      plan,
+      status,
+      channelName: session.channelName,
+      accentColor: session.accentColor,
+      obsToken: active ? session.obsToken : undefined,
+      activeDevices: session.activeDevices,
+      maxDevices: session.maxDevices,
+    },
+    200,
+  );
+});
+
+// Backwards-compatible key verify endpoint (rate-limited, never leaks obsToken or raw key)
 app.post('/api/pro/verify', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.json({ active: false, error: 'Cross-origin request blocked.' }, 403);
+  }
+  const limited = await enforceRateLimit(c, 'pro_verify', 12, 10 * 60_000);
+  if (limited) return limited;
+
   try {
     const body = (await c.req.json()) as { key?: unknown };
     const key = normalizeLicenseKey(body.key);
     if (!isValidLicenseKey(key)) {
       return c.json({ active: false, error: 'Invalid license key format' }, 400);
     }
-    const store = c.env.LICENSES.getByName('global');
-    const cached = await store.verifyKey(key);
-
-    if (GUMROAD_KEY_REGEX.test(key)) {
-      const isStale = !cached.updatedAt || Date.now() - cached.updatedAt > GUMROAD_CACHE_TTL_MS;
-      if (isStale) {
-        const proProductId = (c.env.GUMROAD_PRO_PRODUCT_ID ?? '').trim();
-        const setupProductId = (c.env.GUMROAD_SETUP_PRODUCT_ID ?? '').trim();
-        const verified = await verifyWithGumroadApi(key, proProductId, setupProductId);
-        if (verified.valid) {
-          const updated = await store.upsertVerifiedLicense({
-            licenseKey: key,
-            plan: verified.plan ?? 'pro',
-            status: verified.status,
-            transactionId: verified.saleId,
-            subscriptionId: verified.subscriptionId,
-          });
-          return c.json(
-            {
-              active: updated.active,
-              plan: updated.plan,
-              status: updated.status,
-              channelName: updated.channelName,
-              accentColor: updated.accentColor,
-            },
-            200,
-          );
-        }
-        return c.json({ active: false }, 200);
-      }
-    }
-
+    const resolved = await resolveAndRefreshLicense(c, key);
     return c.json(
       {
-        active: cached.active,
-        plan: cached.plan,
-        status: cached.status,
-        channelName: cached.channelName,
-        accentColor: cached.accentColor,
+        active: resolved.active,
+        plan: resolved.plan,
+        status: resolved.status,
+        channelName: resolved.channelName,
+        accentColor: resolved.accentColor,
       },
       200,
     );
@@ -378,30 +628,71 @@ app.post('/api/pro/verify', async (c) => {
   }
 });
 
+// Update branding preferences (prefers HttpOnly session cookie)
 app.post('/api/pro/preferences', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.json({ ok: false, error: 'Cross-origin request blocked.' }, 403);
+  }
+  const limited = await enforceRateLimit(c, 'pro_prefs', 30, 10 * 60_000);
+  if (limited) return limited;
+
   try {
     const body = (await c.req.json()) as {
       key?: unknown;
       channelName?: unknown;
       accentColor?: unknown;
     };
+    const channelName = typeof body.channelName === 'string' ? body.channelName : '';
+    const accentColor = typeof body.accentColor === 'string' ? body.accentColor : '';
+    const store = c.env.LICENSES.getByName('global');
+
+    const sessionToken = readCookie(c.req.header('cookie'), SESSION_COOKIE_NAME);
+    if (sessionToken && SESSION_TOKEN_REGEX.test(sessionToken)) {
+      const result = await store.updatePreferencesBySession(sessionToken, channelName, accentColor);
+      return c.json(result, result.ok ? 200 : 403);
+    }
+
     const key = normalizeLicenseKey(body.key);
     if (!isValidLicenseKey(key)) {
-      return c.json({ ok: false, error: 'Invalid license key format' }, 400);
+      return c.json({ ok: false, error: 'Active Creator Pro session required.' }, 401);
     }
-    const store = c.env.LICENSES.getByName('global');
-    const result = await store.updatePreferences(
-      key,
-      typeof body.channelName === 'string' ? body.channelName : '',
-      typeof body.accentColor === 'string' ? body.accentColor : '',
-    );
-    if (!result.ok) {
-      return c.json(result, 403);
-    }
-    return c.json(result, 200);
+    const result = await store.updatePreferences(key, channelName, accentColor);
+    return c.json(result, result.ok ? 200 : 403);
   } catch {
     return c.json({ ok: false, error: 'Invalid request body' }, 400);
   }
+});
+
+// Rotate OBS Browser Source token (invalidates any leaked old ?obsToken= link immediately)
+app.post('/api/pro/rotate-obs', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.json({ ok: false, error: 'Cross-origin request blocked.' }, 403);
+  }
+  const limited = await enforceRateLimit(c, 'pro_rotate', 15, 10 * 60_000);
+  if (limited) return limited;
+
+  const sessionToken = readCookie(c.req.header('cookie'), SESSION_COOKIE_NAME);
+  if (!sessionToken || !SESSION_TOKEN_REGEX.test(sessionToken)) {
+    return c.json({ ok: false, error: 'Active Creator Pro session required.' }, 401);
+  }
+  const store = c.env.LICENSES.getByName('global');
+  const result = await store.rotateObsTokenBySession(sessionToken);
+  return c.json(result, result.ok ? 200 : 403);
+});
+
+// Sign out current device session & clear HttpOnly cookie
+app.post('/api/pro/logout', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.json({ ok: false, error: 'Cross-origin request blocked.' }, 403);
+  }
+  const sessionToken = readCookie(c.req.header('cookie'), SESSION_COOKIE_NAME);
+  if (sessionToken && SESSION_TOKEN_REGEX.test(sessionToken)) {
+    const store = c.env.LICENSES.getByName('global');
+    await store.revokeSession(sessionToken);
+  }
+  const isSecure = new URL(c.req.url).protocol === 'https:';
+  c.header('Set-Cookie', clearSessionCookie(isSecure));
+  return c.json({ ok: true }, 200);
 });
 
 app.get('/sitemap.xml', (c) => {
@@ -461,6 +752,9 @@ app.get('/api/pools/:mode', (c) => {
 });
 
 app.post('/api/pools/validate', async (c) => {
+  const limited = await enforceRateLimit(c, 'pool_validate', 30, 60_000);
+  if (limited) return limited;
+
   const body = (await c.req.json()) as { raw?: string };
   const result = parseCustomPlayers(body.raw ?? '');
   if (result.error) {
@@ -470,6 +764,9 @@ app.post('/api/pools/validate', async (c) => {
 });
 
 app.post('/api/rooms', async (c) => {
+  const limited = await enforceRateLimit(c, 'create_room', 20, 10 * 60_000);
+  if (limited) return limited;
+
   try {
     const body = (await c.req.json()) as ClientCreateRoomPayload & { rawCustomPool?: string };
     let customPlayers: PlayerCard[] = Array.isArray(body.customPlayers)
@@ -527,6 +824,9 @@ app.get('/api/rooms/:code/state', async (c) => {
 });
 
 app.get('/api/rooms/:code/ws', async (c) => {
+  if (!isSameOriginRequest(c.req.raw)) {
+    return c.text('Cross-origin WebSocket rejected', 403);
+  }
   const code = c.req.param('code').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4 || code.length > 8) {
     return c.text('Invalid room code', 400);

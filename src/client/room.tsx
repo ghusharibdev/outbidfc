@@ -65,7 +65,6 @@ function readInitialMyId(roomCode: string, initialRoom: PublicRoomState | null):
   return null;
 }
 
-const PRO_STORAGE_KEY = 'outbidfc_pro_key';
 const PRO_ACCENT_SWATCHES = ['#10b981', '#38bdf8', '#f59e0b', '#f43f5e', '#a78bfa', '#ec4899'];
 
 const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
@@ -75,9 +74,12 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [obsMode, setObsMode] = useState(qs.get('obs') === '1');
   const [muted, setMuted] = useState(false);
   const [brandName, setBrandName] = useState('');
-  const [proKey, setProKey] = useState('');
+  const [obsToken, setObsToken] = useState('');
   const [proActive, setProActive] = useState(false);
   const [proPlan, setProPlan] = useState<'pro' | 'setup' | null>(null);
+  const [activeDevices, setActiveDevices] = useState(0);
+  const [maxDevices, setMaxDevices] = useState(3);
+  const [deviceLimitHit, setDeviceLimitHit] = useState(false);
   const [brandAccent, setBrandAccent] = useState('#10b981');
   const [proModalOpen, setProModalOpen] = useState(false);
   const [proInput, setProInput] = useState('');
@@ -142,47 +144,40 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     sounds.muted = muted;
   }, [muted]);
 
-  // Verify saved or URL-provided Creator Pro license key on mount
+  // Check HttpOnly Creator Pro session cookie OR read-only ?obsToken=obs_... URL token (never store master keys in localStorage)
   useEffect(() => {
-    let candidate = (qs.get('pro') ?? '').trim().toUpperCase();
-    if (!candidate) {
-      try {
-        candidate = (localStorage.getItem(PRO_STORAGE_KEY) ?? '').trim().toUpperCase();
-      } catch {
-        candidate = '';
-      }
+    try {
+      localStorage.removeItem('outbidfc_pro_key');
+    } catch {
+      // Ignore storage errors
     }
-    if (!candidate) return;
+    const obsTok = (qs.get('obsToken') ?? '').trim();
+    const url = obsTok
+      ? `/api/pro/session?obsToken=${encodeURIComponent(obsTok)}`
+      : '/api/pro/session';
     let cancelled = false;
-    fetch('/api/pro/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: candidate }),
-    })
-      .then((r) => r.json() as Promise<{ active?: boolean; plan?: 'pro' | 'setup'; channelName?: string; accentColor?: string }>)
+    fetch(url, { credentials: 'same-origin' })
+      .then((r) => r.json() as Promise<{
+        active?: boolean;
+        plan?: 'pro' | 'setup';
+        channelName?: string;
+        accentColor?: string;
+        obsToken?: string;
+        activeDevices?: number;
+        maxDevices?: number;
+      }>)
       .then((data) => {
         if (cancelled) return;
         if (data?.active) {
-          setProKey(candidate);
           setProActive(true);
           setProPlan(data.plan ?? 'pro');
           if (typeof data.channelName === 'string') setBrandName(data.channelName);
           if (typeof data.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(data.accentColor)) {
             setBrandAccent(data.accentColor.toLowerCase());
           }
-          if (qs.get('obs') !== '1') {
-            try {
-              localStorage.setItem(PRO_STORAGE_KEY, candidate);
-            } catch {
-              // Ignore storage errors
-            }
-          }
-        } else if (qs.get('obs') !== '1') {
-          try {
-            localStorage.removeItem(PRO_STORAGE_KEY);
-          } catch {
-            // Ignore storage errors
-          }
+          if (typeof data.obsToken === 'string') setObsToken(data.obsToken);
+          if (typeof data.activeDevices === 'number') setActiveDevices(data.activeDevices);
+          if (typeof data.maxDevices === 'number') setMaxDevices(data.maxDevices);
         }
       })
       .catch(() => {
@@ -193,8 +188,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     };
   }, [qs]);
 
-  const handleUnlockPro = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const activateProKey = async (replaceOldest = false) => {
     const key = proInput.trim().toUpperCase();
     if (!key) {
       setProError('Enter your Gumroad or Creator Pro license key.');
@@ -202,34 +196,44 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     }
     setProSaving(true);
     setProError(null);
+    setDeviceLimitHit(false);
     try {
-      const res = await fetch('/api/pro/verify', {
+      const res = await fetch('/api/pro/activate', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key }),
+        body: JSON.stringify({ key, replaceOldest }),
       });
       const data = (await res.json()) as {
         active?: boolean;
+        code?: string;
         plan?: 'pro' | 'setup';
         channelName?: string;
         accentColor?: string;
+        obsToken?: string;
+        activeDevices?: number;
+        maxDevices?: number;
         error?: string;
       };
+      if (res.status === 409 && data?.code === 'DEVICE_LIMIT') {
+        setDeviceLimitHit(true);
+        setActiveDevices(data.activeDevices ?? 3);
+        setMaxDevices(data.maxDevices ?? 3);
+        setProError(data.error || 'Device limit reached (max 3 active devices).');
+        return;
+      }
       if (data?.active) {
-        setProKey(key);
         setProActive(true);
         setProPlan(data.plan ?? 'pro');
         setBrandName(data.channelName ?? '');
         if (data.accentColor && /^#[0-9a-f]{6}$/i.test(data.accentColor)) {
           setBrandAccent(data.accentColor.toLowerCase());
         }
-        try {
-          localStorage.setItem(PRO_STORAGE_KEY, key);
-        } catch {
-          // Ignore storage errors
-        }
+        if (typeof data.obsToken === 'string') setObsToken(data.obsToken);
+        if (typeof data.activeDevices === 'number') setActiveDevices(data.activeDevices);
+        if (typeof data.maxDevices === 'number') setMaxDevices(data.maxDevices);
         setProInput('');
-        showToast('Creator Pro unlocked! Watermark removed.');
+        showToast('Creator Pro unlocked on this device! Watermark removed.');
       } else {
         setProError(data?.error || 'Key not found or subscription is inactive.');
       }
@@ -240,17 +244,21 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     }
   };
 
+  const handleUnlockPro = (e: React.FormEvent) => {
+    e.preventDefault();
+    void activateProKey(false);
+  };
+
   const handleSaveProPrefs = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!proKey) return;
     setProSaving(true);
     setProError(null);
     try {
       const res = await fetch('/api/pro/preferences', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          key: proKey,
           channelName: brandName,
           accentColor: brandAccent,
         }),
@@ -270,23 +278,47 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     }
   };
 
-  const handleRemovePro = () => {
+  const handleRotateObs = async () => {
+    setProSaving(true);
+    setProError(null);
     try {
-      localStorage.removeItem(PRO_STORAGE_KEY);
+      const res = await fetch('/api/pro/rotate-obs', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      const data = (await res.json()) as { ok?: boolean; obsToken?: string; error?: string };
+      if (res.ok && data?.ok && data.obsToken) {
+        setObsToken(data.obsToken);
+        showToast('OBS link rotated — old OBS URLs invalidated.');
+      } else {
+        setProError(data?.error || 'Could not rotate OBS link.');
+      }
     } catch {
-      // Ignore storage errors
+      setProError('Could not rotate OBS link right now.');
+    } finally {
+      setProSaving(false);
     }
-    setProKey('');
+  };
+
+  const handleRemovePro = async () => {
+    try {
+      await fetch('/api/pro/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // Ignore transient error
+    }
+    setObsToken('');
     setProActive(false);
     setProPlan(null);
+    setActiveDevices(0);
+    setDeviceLimitHit(false);
     setBrandAccent('#10b981');
     setProError(null);
-    showToast('Creator Pro key removed from this browser.');
+    showToast('Signed out of Creator Pro on this device.');
   };
 
   const copyCleanObsUrl = () => {
-    if (!proKey) return;
-    const url = `${window.location.origin}/room/${roomCode}?obs=1&pro=${encodeURIComponent(proKey)}`;
+    if (!obsToken) return;
+    const url = `${window.location.origin}/room/${roomCode}?obs=1&obsToken=${encodeURIComponent(obsToken)}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     setCopiedObs(true);
     setTimeout(() => setCopiedObs(false), 1800);
@@ -1633,8 +1665,13 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
 
             {proActive ? (
               <form onSubmit={handleSaveProPrefs} style={{ display: 'grid', gap: 12 }}>
-                <div className="pill pill-emerald" style={{ justifySelf: 'start' }}>
-                  {proPlan === 'setup' ? 'Custom Event Setup Active' : 'Creator Pro Active'}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div className="pill pill-emerald">
+                    {proPlan === 'setup' ? 'Custom Event Setup Active' : 'Creator Pro Active'}
+                  </div>
+                  <span className="mono-muted">
+                    {activeDevices}/{maxDevices} devices
+                  </span>
                 </div>
                 <div>
                   <label className="field-label" htmlFor="pro-channel-input" style={{ display: 'block', marginBottom: 6 }}>
@@ -1678,23 +1715,33 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                   <button type="submit" className="btn btn-primary btn-md" disabled={proSaving} style={{ flex: '1 1 140px' }}>
                     {proSaving ? 'Saving…' : 'Save Branding'}
                   </button>
-                  <button type="button" className="btn btn-secondary btn-md" onClick={copyCleanObsUrl} style={{ flex: '1 1 140px' }}>
+                  <button type="button" className="btn btn-secondary btn-md" onClick={copyCleanObsUrl} disabled={!obsToken} style={{ flex: '1 1 140px' }}>
                     {copiedObs ? '✓ Copied OBS URL' : 'Copy Clean OBS URL'}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={handleRemovePro}
-                  style={{ justifySelf: 'start', color: '#fda4af' }}
-                >
-                  Remove Key
-                </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={proSaving}
+                    onClick={handleRotateObs}
+                  >
+                    Rotate OBS Link
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleRemovePro}
+                    style={{ color: '#fda4af' }}
+                  >
+                    Sign Out Device
+                  </button>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleUnlockPro} style={{ display: 'grid', gap: 12 }}>
                 <p className="card-desc" style={{ margin: 0 }}>
-                  Paste your Gumroad license key (or Creator Pro key) to remove the OutbidFC watermark in OBS Mode and unlock custom channel branding.
+                  Paste your Gumroad license key (or Creator Pro key) to activate an encrypted session on this device (max 3 devices per license).
                 </p>
                 <input
                   className="input"
@@ -1708,11 +1755,23 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                 )}
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button type="submit" className="btn btn-primary btn-md" disabled={proSaving} style={{ flex: '1 1 130px' }}>
-                    {proSaving ? 'Verifying…' : 'Unlock'}
+                    {proSaving ? 'Activating…' : 'Unlock'}
                   </button>
-                  <a href="/pro" className="btn btn-secondary btn-md" style={{ flex: '1 1 160px' }}>
-                    Upgrade — $9/mo
-                  </a>
+                  {deviceLimitHit ? (
+                    <button
+                      type="button"
+                      className="btn btn-amber btn-md"
+                      disabled={proSaving}
+                      onClick={() => void activateProKey(true)}
+                      style={{ flex: '1 1 180px' }}
+                    >
+                      Reset Other Devices
+                    </button>
+                  ) : (
+                    <a href="/pro" className="btn btn-secondary btn-md" style={{ flex: '1 1 160px' }}>
+                      Upgrade — $9/mo
+                    </a>
+                  )}
                 </div>
               </form>
             )}
