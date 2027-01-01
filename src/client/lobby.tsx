@@ -41,18 +41,24 @@ Cole Palmer,CAM,121,Winter Wonders,Chelsea,England,36`;
  * and hover/focus (desktop), closing on outside click or Escape.
  */
 const InfoTip: React.FC<{ id: string; text: string }> = ({ id, text }) => {
-  const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
+  const open = pinned || hovered;
 
   useEffect(() => {
-    if (!open) return;
+    if (!pinned) return;
     const onDocClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
+        setPinned(false);
+        setHovered(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setPinned(false);
+        setHovered(false);
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
@@ -60,25 +66,25 @@ const InfoTip: React.FC<{ id: string; text: string }> = ({ id, text }) => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [pinned]);
 
   return (
     <span
       ref={wrapRef}
       className="info-tip-wrap"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       <button
         type="button"
-        className="info-tip-btn"
+        className={`info-tip-btn ${pinned ? 'info-tip-btn-active' : ''}`}
         aria-label={`Help: ${text}`}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setOpen((v) => !v);
+          setPinned((v) => !v);
         }}
       >
         !

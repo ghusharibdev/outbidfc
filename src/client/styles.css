@@ -1801,8 +1801,10 @@ textarea:focus-visible {
 }
 
 .info-tip-btn:hover,
-.info-tip-btn:focus-visible {
-  background: rgba(56, 189, 248, 0.28);
+.info-tip-btn:focus-visible,
+.info-tip-btn-active {
+  background: rgba(56, 189, 248, 0.34);
+  border-color: rgba(186, 230, 253, 0.85);
   color: #ffffff;
 }
 

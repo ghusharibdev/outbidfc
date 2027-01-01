@@ -385,6 +385,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Live QA polish fixes after production verification of `de18a9d`: fixed `InfoTip` (`!`) guide popover click-vs-hover toggle bug (`pinned` + `hovered` separated so clicking reliably pins open on desktop and mobile); tightened `buildDeck` initial sizing to avoid exceeding `totalLots` before re-queues; feathered all opaque Wikimedia legend portrait fallbacks (`public/portraits/*.webp`) into seamless transparent busts matching official cutouts (and baked the same feathering into `scripts/sync-portraits.mjs`).
 - **[CHANGED: 2027-01-01]** Major gameplay logic, data, portrait, UX & positioning overhaul:
   - Fixed formation placement with exact maximum-weight bipartite matching (`optimizeSquadPlacement` bitmask DP in `src/shared/formations.ts`) + `evaluateSlotFit` live fit badges + tap-to-swap outfield slots (`swapSlots` WS message + slot labels/OOP ring/legend in `PitchBoard.tsx`).
   - Upgraded `src/worker/auction-room.ts` with name deduplication, realistic GK caps, Winter Wonders weighting, anti-streak interleaving, hard GK purge once all managers have a GK, dynamic affordable opening bids, smart unsold re-queue (6–10 lots later only if needed), live `totalDeck` accuracy, and smarter AI bots that fast-close unwanted lots.

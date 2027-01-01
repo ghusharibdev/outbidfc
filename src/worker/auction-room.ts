@@ -405,22 +405,23 @@ export class AuctionRoom extends DurableObject<Env> {
       byGroup.GK.length,
       Math.max(managerCount + 1, Math.ceil(managerCount * 1.4)),
     );
-    const outfieldTarget = Math.min(
-      sourcePlayers.length - neededGk,
-      Math.max(managerCount * 10, Math.min(config.totalLots, sourcePlayers.length) - neededGk),
+    const desiredTotal = Math.min(
+      sourcePlayers.length,
+      Math.max(managerCount * 11 + 2, config.totalLots),
     );
+    const outfieldTarget = Math.max(0, desiredTotal - neededGk);
     const totalOutfieldSlots = formCounts.DEF + formCounts.MID + formCounts.ATT;
     const targetDef = Math.min(
       byGroup.DEF.length,
-      Math.max(managerCount * formCounts.DEF, Math.round((outfieldTarget * formCounts.DEF) / totalOutfieldSlots)),
+      Math.round((outfieldTarget * formCounts.DEF) / totalOutfieldSlots),
     );
     const targetMid = Math.min(
       byGroup.MID.length,
-      Math.max(managerCount * formCounts.MID, Math.round((outfieldTarget * formCounts.MID) / totalOutfieldSlots)),
+      Math.round((outfieldTarget * formCounts.MID) / totalOutfieldSlots),
     );
     const targetAtt = Math.min(
       byGroup.ATT.length,
-      Math.max(managerCount * formCounts.ATT, outfieldTarget - targetDef - targetMid),
+      Math.max(0, outfieldTarget - targetDef - targetMid),
     );
 
     const selected: PlayerCard[] = [
@@ -431,12 +432,11 @@ export class AuctionRoom extends DurableObject<Env> {
     ];
 
     const usedKeys = new Set(selected.map((c) => normalizePlayerName(c.name)));
-    const maxTotal = Math.min(sourcePlayers.length, Math.max(config.totalLots, managerCount * 11 + 3));
-    if (selected.length < maxTotal) {
+    if (selected.length < desiredTotal) {
       const leftoverOutfield = shuffleSecure(
         sourcePlayers.filter((p) => p.posGroup !== 'GK' && !usedKeys.has(normalizePlayerName(p.name))),
       );
-      selected.push(...leftoverOutfield.slice(0, maxTotal - selected.length));
+      selected.push(...leftoverOutfield.slice(0, desiredTotal - selected.length));
     }
 
     // Anti-streak interleaving:

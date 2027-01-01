@@ -78,26 +78,41 @@ function extractEaIdFromUrl(url) {
 }
 
 const PY_CONVERT = `
-import sys, io
-from PIL import Image, ImageOps
+import sys, io, math
+from PIL import Image, ImageOps, ImageFilter
 out_path = sys.argv[1]
 raw = sys.stdin.buffer.read()
 im = Image.open(io.BytesIO(raw))
-if im.mode not in ('RGBA', 'RGB'):
-    im = im.convert('RGBA')
-elif im.mode == 'RGB':
-    im = im.convert('RGB')
-w, h = im.size
 size = 180
-if im.mode == 'RGBA':
-    # Preserve transparent cutout, fit cleanly inside 180x180 anchored bottom-center
+if im.mode in ('RGBA', 'LA', 'P'):
+    im = im.convert('RGBA')
     im.thumbnail((size, size), Image.Resampling.LANCZOS)
     canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     canvas.paste(im, ((size - im.width) // 2, size - im.height), im)
     canvas.save(out_path, format='WEBP', quality=84, method=6)
 else:
-    # Photo fallback (e.g. Wikimedia legend portrait) -> crisp top-weighted square crop
-    canvas = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS, centering=(0.5, 0.2))
+    # Photo fallback (e.g. Wikimedia legend portrait) -> feathered transparent bust crop
+    im = im.convert('RGB')
+    canvas = ImageOps.fit(im, (size, size), method=Image.Resampling.LANCZOS, centering=(0.5, 0.2)).convert('RGBA')
+    mask = Image.new('L', (size, size), 0)
+    px = mask.load()
+    cx, cy = size * 0.5, size * 0.44
+    rx, ry = size * 0.46, size * 0.48
+    for y in range(size):
+        for x in range(size):
+            dx = (x - cx) / rx
+            dy = (y - cy) / ry
+            dist = math.sqrt(dx * dx + dy * dy)
+            if dist <= 0.72:
+                a = 255
+            elif dist >= 1.0:
+                a = 0
+            else:
+                a = int(255 * (1.0 - (dist - 0.72) / 0.28))
+            if y > size * 0.78:
+                a = int(a * max(0.0, 1.0 - (y - size * 0.78) / (size * 0.22)))
+            px[x, y] = a
+    canvas.putalpha(mask.filter(ImageFilter.GaussianBlur(radius=2.5)))
     canvas.save(out_path, format='WEBP', quality=82, method=6)
 `;
 
