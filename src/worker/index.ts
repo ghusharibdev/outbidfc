@@ -50,7 +50,7 @@ const CSP_HEADER = [
   "script-src 'self' 'unsafe-inline' https://gumroad.com https://assets.gumroad.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://gumroad.com https://assets.gumroad.com",
   "font-src 'self' https://fonts.gstatic.com https://assets.gumroad.com data:",
-  "img-src 'self' data: blob: https://ratings-images-prod.pulse.ea.com https://drop-assets.ea.com https://upload.wikimedia.org https://flagcdn.com https://public-files.gumroad.com https://assets.gumroad.com https://*.gumroad.com",
+  "img-src 'self' data: blob: https://ratings-images-prod.pulse.ea.com https://drop-assets.ea.com https://thumb.wikimedia.org https://upload.wikimedia.org https://flagcdn.com https://public-files.gumroad.com https://assets.gumroad.com https://*.gumroad.com",
   "connect-src 'self' wss: https://api.gumroad.com https://cloudflareinsights.com",
   "frame-src 'self' https://gumroad.com https://*.gumroad.com",
   "frame-ancestors 'self'",

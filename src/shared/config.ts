@@ -10,7 +10,7 @@ import type {
   RoomConfig,
   SimMatch,
 } from './types';
-import { positionToGroup } from './formations';
+import { getSlotFitScore, positionToGroup } from './formations';
 
 export const DEFAULT_CHAOS_CONFIG: ChaosEventConfig = {
   enabled: true,
@@ -161,6 +161,7 @@ export function sanitizeRarity(input: string | undefined, ovr: number): CardRari
   if (v === 'icon' || v === 'legend') return 'icon';
   if (v === 'hero') return 'hero';
   if (v === 'toty') return 'toty';
+  if (v === 'winter' || v === 'winter wonders') return 'winter';
   if (v === 'ucl') return 'ucl';
   if (v === 'promo' || v === 'event') return 'promo';
   if (v === 'gold' || v === 'base') return 'gold';
@@ -399,15 +400,24 @@ export function simulateAuctionSummary(
       const sa = summaryById.get(a.id)!;
       const sb = summaryById.get(b.id)!;
       const seed = seededHash(`${roomCode}:${a.id}:${b.id}`);
+      const chemOf = (m: ManagerState) => {
+        if (m.squad.length === 0) return 0;
+        const avgFit =
+          m.squad.reduce((sum, p) => sum + Math.max(0, getSlotFitScore(p.card.position, p.slotLabel)), 0) /
+          m.squad.length;
+        return (avgFit - 70) / 30; // ~ +1.0 for perfect natural XI, negative for OOP-heavy XI
+      };
       const powerA =
         sa.avgOvr * 0.7 +
         sa.squadCount * 3.8 +
         sa.valueEfficiency * 0.08 +
+        chemOf(a) * 1.4 +
         a.squad.filter((p) => p.isDoubleValue).length * 1.8;
       const powerB =
         sb.avgOvr * 0.7 +
         sb.squadCount * 3.8 +
         sb.valueEfficiency * 0.08 +
+        chemOf(b) * 1.4 +
         b.squad.filter((p) => p.isDoubleValue).length * 1.8;
       const edge = Math.max(-2.2, Math.min(2.2, (powerA - powerB) / 5));
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import {
@@ -20,19 +20,77 @@ interface PoolsPayload {
   fc27: { pools: PoolSummary[] };
 }
 
+type PlayStyleKey = 'classic' | 'chaos' | 'friends';
+
 const SAMPLE_CSV = `Name,Pos,OVR,Program,Club,Nation,Price
-Kylian Mbappe,ST,123,TOTY,Real Madrid,France,47
-Lamine Yamal,RW,122,Ballon d'Or,Barcelona,Spain,43
-Ruud Gullit,CM,124,TOTY Icon,Icons,Netherlands,48
-Paolo Maldini,CB,124,Ballon d'Or,Icons,Italy,42
-Lev Yashin,GK,123,Ballon d'Or,Icons,USSR,36
-Pedri,CM,120,UCL Live,Barcelona,Spain,31
-Virgil van Dijk,CB,122,TOTY,Liverpool,Netherlands,37
-Achraf Hakimi,RB,120,TOTY,PSG,Morocco,30
-Theo Hernandez,LB,119,Winter Wonders,AC Milan,France,27
-Jude Bellingham,CAM,122,TOTY,Real Madrid,England,39
-Vinicius Jr,LW,122,UCL Live,Real Madrid,Brazil,42
-Gianluigi Buffon,GK,122,Winter Wonders,Icons,Italy,34`;
+Petr Cech,GK,124,Winter Wonders,Icons,Czechia,44
+Marek Hamsik,CM,124,Winter Wonders,Icons,Slovakia,45
+Kolo Toure,CB,123,Winter Wonders,Icons,Ivory Coast,41
+Pedri,CM,123,Winter Wonders,Barcelona,Spain,42
+Gareth Bale,RW,123,Winter Wonders,Icons,Wales,44
+Kylian Mbappe,ST,123,TOTY,Real Madrid,France,45
+Lamine Yamal,RW,122,Ballon d'Or,Barcelona,Spain,42
+Viktor Gyokeres,ST,122,Winter Wonders,Arsenal,Sweden,39
+Paolo Maldini,CB,124,Prime Icon,Icons,Italy,44
+Reece James,RB,121,Winter Wonders,Chelsea,England,34
+Theo Hernandez,LB,121,Winter Wonders,AC Milan,France,35
+Cole Palmer,CAM,121,Winter Wonders,Chelsea,England,36`;
+
+/**
+ * Compact interactive `!` guide badge that works on tap/click (mobile)
+ * and hover/focus (desktop), closing on outside click or Escape.
+ */
+const InfoTip: React.FC<{ id: string; text: string }> = ({ id, text }) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <span
+      ref={wrapRef}
+      className="info-tip-wrap"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className="info-tip-btn"
+        aria-label={`Help: ${text}`}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        !
+      </button>
+      {open && (
+        <span id={id} role="tooltip" className="info-tip-popover">
+          {text}
+        </span>
+      )}
+    </span>
+  );
+};
 
 async function fetchWithRetry(
   url: string,
@@ -59,7 +117,10 @@ async function fetchWithRetry(
 }
 
 const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
-  const [tab, setTab] = useState<'create' | 'join' | 'custom'>('create');
+  const [tab, setTab] = useState<'create' | 'join'>('create');
+  const [playStyle, setPlayStyle] = useState<PlayStyleKey>('classic');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [mode, setMode] = useState<GameMode>(defaultMode);
   const [pools, setPools] = useState<PoolsPayload | null>(null);
   const [hostName, setHostName] = useState('Manager');
@@ -103,6 +164,8 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   const modePools =
     mode === 'fc-mobile' ? (pools?.fcMobile.pools ?? []) : (pools?.fc27.pools ?? []);
 
+  const selectedPoolObj = modePools.find((p) => p.id === poolId);
+
   const switchMode = (next: GameMode) => {
     setMode(next);
     setUseCustomPool(false);
@@ -115,34 +178,62 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
     } else {
       setPoolId(next === 'fc-27' ? 'fc27-world-cup' : 'fcm-weekly-meta');
       setBudget(next === 'fc-27' ? 200 : 260);
+      setReserve(next === 'fc-27' ? 4 : 5);
     }
   };
 
-  const applyChaosPreset = () => {
-    const preset = createChaosPreset(mode);
-    if (preset.poolId) setPoolId(preset.poolId);
-    if (preset.startingBudget) setBudget(preset.startingBudget);
-    if (preset.bidTimerSec) setTimerSec(preset.bidTimerSec);
-    if (preset.bidIncrement) setIncrement(preset.bidIncrement);
-    if (preset.minReservePerSlot) setReserve(preset.minReservePerSlot);
-    if (preset.totalLots) setTotalLots(preset.totalLots);
-    setMysteryEnabled(true);
-    setStealTokens(2);
-    setPriceDropEnabled(true);
-    setChaosEnabled(true);
-    setChaosFreq('high');
-    setChaosTypes({ ...DEFAULT_CHAOS_CONFIG.types });
-    setUseCustomPool(false);
-    setTab('create');
+  const applyPlayStyle = (style: PlayStyleKey) => {
+    setPlayStyle(style);
     setError(null);
+    if (style === 'classic') {
+      const defBudget = selectedPoolObj?.defaultBudget ?? (mode === 'fc-27' ? 200 : 260);
+      setBudget(defBudget);
+      setTimerSec(12);
+      setIncrement(selectedPoolObj?.defaultIncrement ?? 5);
+      setReserve(selectedPoolObj?.defaultReserve ?? (mode === 'fc-27' ? 4 : 5));
+      setTotalLots(36);
+      setBotCount(2);
+      setMysteryEnabled(true);
+      setStealTokens(1);
+      setPriceDropEnabled(true);
+      setChaosEnabled(true);
+      setChaosFreq('medium');
+      setChaosTypes({ ...DEFAULT_CHAOS_CONFIG.types });
+    } else if (style === 'chaos') {
+      const preset = createChaosPreset(mode);
+      if (preset.startingBudget) setBudget(preset.startingBudget);
+      if (preset.bidTimerSec) setTimerSec(preset.bidTimerSec);
+      if (preset.bidIncrement) setIncrement(preset.bidIncrement);
+      if (preset.minReservePerSlot) setReserve(preset.minReservePerSlot);
+      if (preset.totalLots) setTotalLots(preset.totalLots);
+      setBotCount(2);
+      setMysteryEnabled(true);
+      setStealTokens(2);
+      setPriceDropEnabled(true);
+      setChaosEnabled(true);
+      setChaosFreq('high');
+      setChaosTypes({ ...DEFAULT_CHAOS_CONFIG.types });
+    } else {
+      const defBudget = selectedPoolObj?.defaultBudget ?? (mode === 'fc-27' ? 200 : 260);
+      setBudget(defBudget);
+      setTimerSec(12);
+      setIncrement(selectedPoolObj?.defaultIncrement ?? 5);
+      setReserve(selectedPoolObj?.defaultReserve ?? (mode === 'fc-27' ? 4 : 5));
+      setTotalLots(36);
+      setBotCount(0);
+      setMysteryEnabled(true);
+      setStealTokens(1);
+      setPriceDropEnabled(true);
+      setChaosEnabled(false);
+    }
   };
 
-  const handleCreate = async (overrideBotCount?: number) => {
+  const handleCreate = async () => {
     setError(null);
     setSubmitting(true);
     try {
       let customPlayers = undefined;
-      if (useCustomPool || tab === 'custom') {
+      if (useCustomPool) {
         const parsed = parseCustomPlayers(customRaw);
         if (parsed.error) {
           setError(parsed.error);
@@ -160,16 +251,16 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
           customPlayers,
           config: {
             mode,
-            poolId: useCustomPool || tab === 'custom' ? 'custom' : poolId,
+            poolId: useCustomPool ? 'custom' : poolId,
             formation,
             startingBudget: budget,
             bidTimerSec: timerSec,
             bidIncrement: increment,
             minReservePerSlot: reserve,
             totalLots,
-            botCount: overrideBotCount ?? botCount,
+            botCount,
             mysteryEnabled,
-            mysteryChance: 0.28,
+            mysteryChance: playStyle === 'chaos' ? 0.3 : 0.25,
             stealTokens,
             priceDropEnabled,
             priceDropPercent: 25,
@@ -212,7 +303,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
       }
       window.location.href = `/room/${data.code}`;
     } catch {
-      setError('Connection hiccup while creating your room. Check your signal and tap Create again.');
+      setError('Connection hiccup while creating your room. Check your signal and tap Start again.');
       setSubmitting(false);
     }
   };
@@ -231,16 +322,24 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
     window.location.href = `/room/${cleaned}${suffix}`;
   };
 
+  const summaryBits = [
+    `$${budget}M budget`,
+    `${timerSec}s timer`,
+    botCount === 0 ? 'Friends only' : `${botCount} AI bot${botCount === 1 ? '' : 's'}`,
+    stealTokens === 0 ? 'Steals off' : `${stealTokens} steal${stealTokens === 1 ? '' : 's'}`,
+    mysteryEnabled ? 'Mystery ON' : 'Mystery OFF',
+    chaosEnabled ? `${chaosFreq} chaos` : 'Chaos OFF',
+  ];
+
   return (
     <div className="surface-card lobby-card">
       <div className="lobby-header-bar">
-        <div className="lobby-tabs">
+        <div className="lobby-tabs lobby-tabs-2">
           <button
             type="button"
             className={`btn btn-sm ${tab === 'create' ? 'btn-primary' : 'btn-ghost'}`}
             onClick={() => {
               setTab('create');
-              setUseCustomPool(false);
               setError(null);
             }}
           >
@@ -256,26 +355,13 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
           >
             Join by Code
           </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${tab === 'custom' ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => {
-              setTab('custom');
-              setUseCustomPool(true);
-              setError(null);
-            }}
-          >
-            Custom Pool
-          </button>
         </div>
-
-        <button type="button" className="btn btn-amber btn-sm" onClick={applyChaosPreset}>
-          ⚡ Chaos Arena Preset
-        </button>
+        <span className="lobby-instant-pill">⚡ Best defaults pre-loaded</span>
       </div>
 
       {error && (
         <div
+          role="alert"
           style={{
             marginBottom: 16,
             padding: '10px 14px',
@@ -336,7 +422,58 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
         </form>
       ) : (
         <div style={{ display: 'grid', gap: 18 }}>
-          <div className="lobby-grid-top">
+          {/* 1-Click Play Style Presets */}
+          <div>
+            <div className="field-label-row">
+              <span className="field-label" style={{ marginBottom: 0 }}>
+                1. Pick a Play Style
+              </span>
+              <InfoTip
+                id="tip-playstyle"
+                text="Tap a preset to configure rules automatically — no manual tweaking needed. You can still customize anything below."
+              />
+            </div>
+            <div className="playstyle-grid">
+              <button
+                type="button"
+                className={`playstyle-card ${playStyle === 'classic' ? 'playstyle-active' : ''}`}
+                onClick={() => applyPlayStyle('classic')}
+              >
+                <div className="playstyle-head">
+                  <strong>Classic Draft</strong>
+                  <span className="pill pill-emerald">Default</span>
+                </div>
+                <p>Balanced rules, Mystery ON, 1 Steal &amp; 2 smart AI bots.</p>
+              </button>
+
+              <button
+                type="button"
+                className={`playstyle-card ${playStyle === 'chaos' ? 'playstyle-active-amber' : ''}`}
+                onClick={() => applyPlayStyle('chaos')}
+              >
+                <div className="playstyle-head">
+                  <strong>Chaos Arena</strong>
+                  <span className="pill pill-amber">Creators</span>
+                </div>
+                <p>High chaos twists, 2 Steals, fast 10s timer &amp; drama.</p>
+              </button>
+
+              <button
+                type="button"
+                className={`playstyle-card ${playStyle === 'friends' ? 'playstyle-active' : ''}`}
+                onClick={() => applyPlayStyle('friends')}
+              >
+                <div className="playstyle-head">
+                  <strong>Friends Only</strong>
+                  <span className="pill pill-cyan">PvP</span>
+                </div>
+                <p>0 AI bots, pure skill bidding with Chaos Events off.</p>
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Essential Simple Fields */}
+          <div className="lobby-grid-simple">
             <div>
               <label className="field-label" htmlFor="host-name">
                 Your Name
@@ -352,11 +489,12 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             </div>
 
             <div>
-              <label className="field-label">Game Mode</label>
+              <span className="field-label">Game Mode</span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <button
                   type="button"
                   className={`btn btn-sm ${mode === 'fc-mobile' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ minHeight: 42 }}
                   onClick={() => switchMode('fc-mobile')}
                 >
                   FC Mobile
@@ -364,6 +502,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                 <button
                   type="button"
                   className={`btn btn-sm ${mode === 'fc-27' ? 'btn-amber' : 'btn-secondary'}`}
+                  style={{ minHeight: 42 }}
                   onClick={() => switchMode('fc-27')}
                 >
                   EA FC 27
@@ -371,45 +510,61 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
               </div>
             </div>
 
-            {tab === 'create' && (
-              <div>
-                <label className="field-label" htmlFor="pool-select">
+            <div>
+              <div className="field-label-row">
+                <label className="field-label" htmlFor="pool-select" style={{ marginBottom: 0 }}>
                   Player Pool
                 </label>
-                <select
-                  id="pool-select"
-                  className="select"
-                  value={poolId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setPoolId(id);
-                    const found = modePools.find((p) => p.id === id);
-                    if (found) {
-                      setBudget(found.defaultBudget);
-                      setReserve(found.defaultReserve);
-                      setIncrement(found.defaultIncrement);
-                    }
-                  }}
-                >
-                  {modePools.length === 0 ? (
-                    <option value={poolId}>
-                      {mode === 'fc-mobile' ? 'Season 27 Weekly Meta' : 'World Cup Auction'}
-                    </option>
-                  ) : (
-                    modePools.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.ovrRange} OVR · {p.playerCount} cards)
-                      </option>
-                    ))
-                  )}
-                </select>
+                <InfoTip
+                  id="tip-pool"
+                  text="Choose which players appear in the auction. Winter Wonders & S27 Meta mixes the newest Winter Wonders drop with TOTY, UCL & Icons."
+                />
               </div>
-            )}
+              <select
+                id="pool-select"
+                className="select"
+                value={useCustomPool ? 'custom' : poolId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id === 'custom') {
+                    setUseCustomPool(true);
+                    return;
+                  }
+                  setUseCustomPool(false);
+                  setPoolId(id);
+                  const found = modePools.find((p) => p.id === id);
+                  if (found) {
+                    setBudget(found.defaultBudget);
+                    setReserve(found.defaultReserve);
+                    setIncrement(found.defaultIncrement);
+                  }
+                }}
+              >
+                {modePools.length === 0 ? (
+                  <option value={poolId}>
+                    {mode === 'fc-mobile' ? 'Winter Wonders & S27 Meta' : 'EA FC 27 Official Stars'}
+                  </option>
+                ) : (
+                  modePools.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.ovrRange} OVR · {p.playerCount} cards)
+                    </option>
+                  ))
+                )}
+                <option value="custom">+ Import Custom CSV / JSON Pool…</option>
+              </select>
+            </div>
 
             <div>
-              <label className="field-label" htmlFor="formation-select">
-                Formation
-              </label>
+              <div className="field-label-row">
+                <label className="field-label" htmlFor="formation-select" style={{ marginBottom: 0 }}>
+                  Formation
+                </label>
+                <InfoTip
+                  id="tip-formation"
+                  text="Players are automatically placed in their best matching real position (RB at RB, LB at LB, RM at RM, ST at ST). You can also swap slots anytime."
+                />
+              </div>
               <select
                 id="formation-select"
                 className="select"
@@ -425,11 +580,17 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             </div>
           </div>
 
-          {tab === 'custom' && (
+          {useCustomPool && (
             <div>
-              <label className="field-label" htmlFor="custom-pool-text">
-                Paste CSV or JSON Player Pool (min 4 cards · Name,Pos,OVR,Program,Club,Nation,Price)
-              </label>
+              <div className="field-label-row">
+                <label className="field-label" htmlFor="custom-pool-text" style={{ marginBottom: 0 }}>
+                  Paste CSV or JSON Player Pool
+                </label>
+                <InfoTip
+                  id="tip-custom"
+                  text="Paste at least 4 rows formatted as Name,Pos,OVR,Program,Club,Nation,Price — or a JSON array."
+                />
+              </div>
               <textarea
                 id="custom-pool-text"
                 className="textarea tabular"
@@ -441,159 +602,228 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
             </div>
           )}
 
-          <div className="lobby-grid-nums">
-            <div>
-              <label className="field-label" htmlFor="budget-input">
-                Budget ($M)
-              </label>
-              <input
-                id="budget-input"
-                type="number"
-                className="input tabular"
-                min={80}
-                max={800}
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="timer-input">
-                Timer (sec)
-              </label>
-              <input
-                id="timer-input"
-                type="number"
-                className="input tabular"
-                min={6}
-                max={30}
-                value={timerSec}
-                onChange={(e) => setTimerSec(Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="inc-input">
-                Bid Step ($M)
-              </label>
-              <input
-                id="inc-input"
-                type="number"
-                className="input tabular"
-                min={1}
-                max={25}
-                value={increment}
-                onChange={(e) => setIncrement(Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="steal-select">
-                Steal Tokens
-              </label>
-              <select
-                id="steal-select"
-                className="select tabular"
-                value={stealTokens}
-                onChange={(e) => setStealTokens(Number(e.target.value))}
-              >
-                <option value={0}>0 (Off)</option>
-                <option value={1}>1 token</option>
-                <option value={2}>2 tokens</option>
-                <option value={3}>3 tokens</option>
-              </select>
-            </div>
-            <div className="lobby-num-last">
-              <label className="field-label" htmlFor="bots-select">
-                AI Bots
-              </label>
-              <select
-                id="bots-select"
-                className="select tabular"
-                value={botCount}
-                onChange={(e) => setBotCount(Number(e.target.value))}
-              >
-                <option value={0}>0 (Friends only)</option>
-                <option value={1}>1 AI Bot</option>
-                <option value={2}>2 AI Bots</option>
-                <option value={3}>3 AI Bots</option>
-              </select>
-            </div>
-          </div>
+          {/* Collapsible Customize Rules Drawer */}
+          <div className="advanced-wrap">
+            <button
+              type="button"
+              className="advanced-toggle"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced((v) => !v)}
+            >
+              <span>⚙ Customize Rules (Optional)</span>
+              <span className="advanced-chevron">{showAdvanced ? '▲ Hide' : '▼ Adjust'}</span>
+            </button>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              className={`toggle-chip ${mysteryEnabled ? 'toggle-chip-on' : ''}`}
-              onClick={() => setMysteryEnabled((v) => !v)}
-            >
-              {mysteryEnabled ? '✓' : '○'} Mystery Cards
-            </button>
-            <button
-              type="button"
-              className={`toggle-chip ${priceDropEnabled ? 'toggle-chip-on' : ''}`}
-              onClick={() => setPriceDropEnabled((v) => !v)}
-            >
-              {priceDropEnabled ? '✓' : '○'} Unsold Price Cuts
-            </button>
-            <button
-              type="button"
-              className={`toggle-chip ${chaosEnabled ? 'toggle-chip-amber' : ''}`}
-              onClick={() => setChaosEnabled((v) => !v)}
-            >
-              {chaosEnabled ? '✓' : '○'} Unexpected Events
-            </button>
-            {chaosEnabled && (
-              <select
-                className="select"
-                value={chaosFreq}
-                onChange={(e) => setChaosFreq(e.target.value as 'low' | 'medium' | 'high')}
-                style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-                aria-label="Chaos event frequency"
-              >
-                <option value="low">Low freq</option>
-                <option value="medium">Medium freq</option>
-                <option value="high">High chaos</option>
-              </select>
+            {showAdvanced && (
+              <div className="advanced-body">
+                <div className="lobby-grid-nums">
+                  <div>
+                    <div className="field-label-row">
+                      <label className="field-label" htmlFor="budget-input" style={{ marginBottom: 0 }}>
+                        Budget ($M)
+                      </label>
+                      <InfoTip
+                        id="tip-budget"
+                        text="Total cash each manager gets to sign 11 players. Leave default for balanced bidding."
+                      />
+                    </div>
+                    <input
+                      id="budget-input"
+                      type="number"
+                      className="input tabular"
+                      min={80}
+                      max={800}
+                      value={budget}
+                      onChange={(e) => setBudget(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <div className="field-label-row">
+                      <label className="field-label" htmlFor="timer-input" style={{ marginBottom: 0 }}>
+                        Timer (sec)
+                      </label>
+                      <InfoTip
+                        id="tip-timer"
+                        text="Countdown before sold. Resets briefly on late bids to prevent last-second snipes (10–12s recommended)."
+                      />
+                    </div>
+                    <input
+                      id="timer-input"
+                      type="number"
+                      className="input tabular"
+                      min={6}
+                      max={30}
+                      value={timerSec}
+                      onChange={(e) => setTimerSec(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <div className="field-label-row">
+                      <label className="field-label" htmlFor="inc-input" style={{ marginBottom: 0 }}>
+                        Bid Step ($M)
+                      </label>
+                      <InfoTip
+                        id="tip-inc"
+                        text="Minimum amount each new bid must raise. $5M keeps rounds fast."
+                      />
+                    </div>
+                    <input
+                      id="inc-input"
+                      type="number"
+                      className="input tabular"
+                      min={1}
+                      max={25}
+                      value={increment}
+                      onChange={(e) => setIncrement(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <div className="field-label-row">
+                      <label className="field-label" htmlFor="steal-select" style={{ marginBottom: 0 }}>
+                        Steal Tokens
+                      </label>
+                      <InfoTip
+                        id="tip-steals"
+                        text="Hijack a rival's winning player for +15% inside a 6.5s Steal Window after the hammer drops."
+                      />
+                    </div>
+                    <select
+                      id="steal-select"
+                      className="select tabular"
+                      value={stealTokens}
+                      onChange={(e) => setStealTokens(Number(e.target.value))}
+                    >
+                      <option value={0}>0 (Off)</option>
+                      <option value={1}>1 token</option>
+                      <option value={2}>2 tokens</option>
+                      <option value={3}>3 tokens</option>
+                    </select>
+                  </div>
+                  <div className="lobby-num-last">
+                    <div className="field-label-row">
+                      <label className="field-label" htmlFor="bots-select" style={{ marginBottom: 0 }}>
+                        AI Bots
+                      </label>
+                      <InfoTip
+                        id="tip-bots"
+                        text="Smart bots that bid and build proper formations. Pick 0 for friends only, or 1–3 for solo/small groups."
+                      />
+                    </div>
+                    <select
+                      id="bots-select"
+                      className="select tabular"
+                      value={botCount}
+                      onChange={(e) => setBotCount(Number(e.target.value))}
+                    >
+                      <option value={0}>0 (Friends only)</option>
+                      <option value={1}>1 AI Bot</option>
+                      <option value={2}>2 AI Bots</option>
+                      <option value={3}>3 AI Bots</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <span className="toggle-with-tip">
+                    <button
+                      type="button"
+                      className={`toggle-chip ${mysteryEnabled ? 'toggle-chip-on' : ''}`}
+                      onClick={() => setMysteryEnabled((v) => !v)}
+                    >
+                      {mysteryEnabled ? '✓' : '○'} Mystery Cards
+                    </button>
+                    <InfoTip
+                      id="tip-mystery"
+                      text="Hides the player's name & OVR (shows position only) until sold or stolen."
+                    />
+                  </span>
+
+                  <span className="toggle-with-tip">
+                    <button
+                      type="button"
+                      className={`toggle-chip ${priceDropEnabled ? 'toggle-chip-on' : ''}`}
+                      onClick={() => setPriceDropEnabled((v) => !v)}
+                    >
+                      {priceDropEnabled ? '✓' : '○'} Unsold Price Cuts
+                    </button>
+                    <InfoTip
+                      id="tip-pricedrop"
+                      text="Unsold cards return later 25% cheaper — automatically skipped if nobody needs that position."
+                    />
+                  </span>
+
+                  <span className="toggle-with-tip">
+                    <button
+                      type="button"
+                      className={`toggle-chip ${chaosEnabled ? 'toggle-chip-amber' : ''}`}
+                      onClick={() => setChaosEnabled((v) => !v)}
+                    >
+                      {chaosEnabled ? '✓' : '○'} Chaos Events
+                    </button>
+                    <InfoTip
+                      id="tip-chaos"
+                      text="Mid-auction twists like Transfer Bans, Sponsor Cash, Budget Cuts & 2× Value Lots. Toggle any event ON/OFF below."
+                    />
+                  </span>
+
+                  {chaosEnabled && (
+                    <select
+                      className="select"
+                      value={chaosFreq}
+                      onChange={(e) => setChaosFreq(e.target.value as 'low' | 'medium' | 'high')}
+                      style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
+                      aria-label="Chaos event frequency"
+                    >
+                      <option value="low">Low freq</option>
+                      <option value="medium">Medium freq</option>
+                      <option value="high">High chaos</option>
+                    </select>
+                  )}
+                </div>
+
+                {chaosEnabled && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {(Object.keys(CHAOS_EVENT_LABELS) as ChaosEventType[]).map((key) => {
+                      const info = CHAOS_EVENT_LABELS[key];
+                      const active = chaosTypes[key];
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`toggle-chip ${active ? 'toggle-chip-on' : ''}`}
+                          style={{ fontSize: '0.75rem', padding: '5px 10px' }}
+                          title={info.effect}
+                          onClick={() =>
+                            setChaosTypes((prev) => ({ ...prev, [key]: !prev[key] }))
+                          }
+                        >
+                          {active ? '✓' : '×'} {info.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {chaosEnabled && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {(Object.keys(CHAOS_EVENT_LABELS) as ChaosEventType[]).map((key) => {
-                const info = CHAOS_EVENT_LABELS[key];
-                const active = chaosTypes[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`toggle-chip ${active ? 'toggle-chip-on' : ''}`}
-                    style={{ fontSize: '0.75rem', padding: '5px 10px' }}
-                    title={info.effect}
-                    onClick={() =>
-                      setChaosTypes((prev) => ({ ...prev, [key]: !prev[key] }))
-                    }
-                  >
-                    {active ? '✓' : '×'} {info.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {/* Plain-English Ready Summary Bar */}
+          <div className="lobby-summary-bar" aria-live="polite">
+            <span className="lobby-summary-dot" />
+            <span>
+              <strong>Ready:</strong> {summaryBits.join(' · ')}
+            </span>
+          </div>
 
           <div className="lobby-cta-row">
             <button
               type="button"
               className="btn btn-primary btn-lg"
+              style={{ flex: '1 1 260px' }}
               disabled={submitting}
-              onClick={() => handleCreate()}
+              onClick={handleCreate}
             >
-              {submitting ? 'Creating Room…' : 'Create Live Auction Room →'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-lg"
-              disabled={submitting}
-              onClick={() => handleCreate(Math.max(2, botCount))}
-            >
-              Solo Demo vs AI Bots
+              {submitting ? 'Creating Room…' : 'Start Live Auction Room →'}
             </button>
           </div>
         </div>

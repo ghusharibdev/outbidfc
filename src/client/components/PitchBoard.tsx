@@ -1,5 +1,9 @@
-import React from 'react';
-import { getSlotsForFormation, formatMoney } from '../../shared/formations';
+import React, { useState } from 'react';
+import {
+  formatMoney,
+  getSlotsForFormation,
+  isOutOfPosition,
+} from '../../shared/formations';
 import type { FormationKey, ManagerState } from '../../shared/types';
 
 function shortName(full: string): string {
@@ -12,9 +16,29 @@ export const PitchBoard: React.FC<{
   manager: ManagerState;
   formation: FormationKey;
   highlight?: boolean;
-}> = ({ manager, formation, highlight }) => {
+  onSwapSlots?: (fromSlot: number, toSlot: number) => void;
+}> = ({ manager, formation, highlight, onSwapSlots }) => {
   const slots = getSlotsForFormation(formation);
   const byIndex = new Map(manager.squad.map((s) => [s.slotIndex, s]));
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+
+  const canSwap = Boolean(onSwapSlots && manager.squad.length >= 2);
+
+  const handleSlotClick = (slotIndex: number, isGkSlot: boolean) => {
+    if (!canSwap || !onSwapSlots || isGkSlot) return;
+    if (selectedSlot === null) {
+      if (byIndex.has(slotIndex)) {
+        setSelectedSlot(slotIndex);
+      }
+      return;
+    }
+    if (selectedSlot === slotIndex) {
+      setSelectedSlot(null);
+      return;
+    }
+    onSwapSlots(selectedSlot, slotIndex);
+    setSelectedSlot(null);
+  };
 
   return (
     <div
@@ -82,6 +106,9 @@ export const PitchBoard: React.FC<{
 
         {slots.map((slot) => {
           const picked = byIndex.get(slot.index);
+          const isGkSlot = slot.posGroup === 'GK';
+          const isSelected = selectedSlot === slot.index;
+          const oop = picked ? isOutOfPosition(picked.card.position, slot.label) : false;
           const fill = picked
             ? picked.deal === 'STEAL' || picked.deal === 'GREAT'
               ? '#34d399'
@@ -90,19 +117,67 @@ export const PitchBoard: React.FC<{
                 : '#38bdf8'
             : 'rgba(15,23,42,0.72)';
 
+          const interactive = canSwap && !isGkSlot && (Boolean(picked) || selectedSlot !== null);
+
           return (
-            <g key={slot.index} transform={`translate(${slot.x}, ${slot.y})`}>
+            <g
+              key={slot.index}
+              transform={`translate(${slot.x}, ${slot.y})`}
+              onClick={() => handleSlotClick(slot.index, isGkSlot)}
+              style={{ cursor: interactive ? 'pointer' : 'default' }}
+            >
+              {isSelected && (
+                <circle
+                  r={8.6}
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="1.2"
+                />
+              )}
+              {oop && !isSelected && (
+                <circle
+                  r={8.2}
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="0.9"
+                  strokeDasharray="2 1.4"
+                />
+              )}
               <circle
-                r={picked ? 6.8 : 5.4}
+                r={picked ? 6.5 : 5.4}
                 fill={fill}
-                stroke={picked ? '#f8fafc' : 'rgba(255,255,255,0.32)'}
+                stroke={isSelected ? '#38bdf8' : picked ? '#f8fafc' : 'rgba(255,255,255,0.32)'}
                 strokeWidth={picked ? 0.9 : 0.6}
               />
+              {picked && (
+                <g transform="translate(0, -8.3)">
+                  <rect
+                    x="-5.4"
+                    y="-2.6"
+                    width="10.8"
+                    height="4.4"
+                    rx="1.6"
+                    fill={oop ? '#78350f' : 'rgba(7,10,15,0.88)'}
+                    stroke={oop ? '#fbbf24' : 'rgba(255,255,255,0.28)'}
+                    strokeWidth="0.4"
+                  />
+                  <text
+                    y="0.9"
+                    textAnchor="middle"
+                    fontSize="2.9"
+                    fontWeight="800"
+                    fill={oop ? '#fde68a' : '#e2e8f0'}
+                    style={{ fontFamily: 'Plus Jakarta Sans, sans-serif', letterSpacing: '0.02em' }}
+                  >
+                    {oop ? 'OOP' : slot.label}
+                  </text>
+                </g>
+              )}
               <text
-                y="2.1"
+                y="1.9"
                 textAnchor="middle"
-                fontSize={picked ? '4.8' : '3.8'}
-                fontWeight="700"
+                fontSize={picked ? '4.7' : '3.8'}
+                fontWeight="800"
                 fill={picked ? '#04130d' : '#cbd5e1'}
                 style={{ fontFamily: 'Barlow Condensed, Outfit, sans-serif', letterSpacing: '0.01em' }}
               >
@@ -110,9 +185,9 @@ export const PitchBoard: React.FC<{
               </text>
               {picked && (
                 <text
-                  y="11.8"
+                  y="11.2"
                   textAnchor="middle"
-                  fontSize="4.3"
+                  fontSize="4.1"
                   fontWeight="700"
                   fill="#f8fafc"
                   style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
@@ -141,6 +216,33 @@ export const PitchBoard: React.FC<{
         <span>Steals: {manager.stealTokens}</span>
         {manager.transferBanLots > 0 && (
           <span style={{ color: '#fda4af', fontWeight: 700 }}>BAN {manager.transferBanLots}</span>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '4px 8px',
+          marginTop: 5,
+          paddingTop: 5,
+          borderTop: '1px solid rgba(255,255,255,0.08)',
+          fontSize: '0.64rem',
+          color: '#94a3b8',
+          fontWeight: 600,
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span><span style={{ color: '#34d399' }}>●</span> Bargain</span>
+          <span><span style={{ color: '#38bdf8' }}>●</span> Fair</span>
+          <span><span style={{ color: '#fb7185' }}>●</span> Overpay</span>
+        </span>
+        {canSwap && (
+          <span style={{ color: selectedSlot !== null ? '#7dd3fc' : '#94a3b8' }}>
+            {selectedSlot !== null ? 'Tap target slot' : 'Tap 2 to swap'}
+          </span>
         )}
       </div>
     </div>

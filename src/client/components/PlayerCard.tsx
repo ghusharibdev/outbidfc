@@ -117,7 +117,11 @@ export const PlayerCardView: React.FC<{
   }
 
   const showImage = Boolean(card.imageUrl && !imgFailed);
-  const isCutout = Boolean(card.imageUrl?.includes('pulse.ea.com'));
+  const isCutout = Boolean(
+    card.imageUrl?.startsWith('/portraits/') ||
+      card.imageUrl?.includes('pulse.ea.com') ||
+      card.imageUrl?.startsWith('data:image/webp'),
+  );
   const flagLabel = card.nationCode ?? NATION_SHORT[card.nation] ?? card.nation.slice(0, 3).toUpperCase();
   const isGk = card.posGroup === 'GK';
   const statLabels = isGk

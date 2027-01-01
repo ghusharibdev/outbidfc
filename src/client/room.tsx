@@ -6,7 +6,7 @@ import { PitchBoard } from './components/PitchBoard';
 import { sounds } from './audio';
 import {
   computeMaxBid,
-  findOpenSlot,
+  evaluateSlotFit,
   formatMoney,
   getDealLabel,
   getDealRating,
@@ -570,11 +570,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const myMaxBid = me
     ? computeMaxBid(me.budget, me.squad, room.config.formation, room.config.minReservePerSlot)
     : 0;
-  const canBidSlot = Boolean(
-    me &&
-      activeLot &&
-      findOpenSlot(me.squad, room.config.formation, activeLot.card.posGroup, true),
-  );
+  const mySlotFit = useMemo(() => {
+    if (!me || !activeLot) return null;
+    return evaluateSlotFit(me.squad, room.config.formation, activeLot.card);
+  }, [me, activeLot, room?.config.formation]);
+  const canBidSlot = Boolean(mySlotFit?.canFit);
   const canSteal = Boolean(
     me &&
       activeLot &&
@@ -812,7 +812,14 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         {/* Left Sidebar: My Pitch + Quick Rules */}
         <aside className="arena-panel arena-left">
           {me ? (
-            <PitchBoard manager={me} formation={room.config.formation} highlight />
+            <PitchBoard
+              manager={me}
+              formation={room.config.formation}
+              highlight
+              onSwapSlots={(fromSlot, toSlot) =>
+                sendMsg({ type: 'swapSlots', fromSlot, toSlot })
+              }
+            />
           ) : room.managers[0] ? (
             <PitchBoard manager={room.managers[0]} formation={room.config.formation} />
           ) : null}
@@ -988,6 +995,13 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                 ({room.config.botCount} AI bot{room.config.botCount === 1 ? '' : 's'}).
               </p>
 
+              <div className="lobby-summary-bar" style={{ maxWidth: 640, width: '100%', justifyContent: 'center' }}>
+                <span className="lobby-summary-dot" />
+                <span>
+                  {room.config.formation} · {formatMoney(room.config.startingBudget)} budget · {room.config.bidTimerSec}s timer · {room.config.stealTokens} steal{room.config.stealTokens === 1 ? '' : 's'} · {room.config.mysteryEnabled ? 'Mystery ON' : 'Mystery OFF'} · {room.config.chaos.enabled ? `${room.config.chaos.frequency.toUpperCase()} chaos` : 'Chaos OFF'}
+                </span>
+              </div>
+
               <div
                 style={{
                   display: 'grid',
@@ -1134,6 +1148,34 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                   <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginTop: 4 }}>
                     {activeLot.statusText}
                   </div>
+
+                  {activeLot && me && !isSpectator && mySlotFit && room.phase === 'bidding' && (
+                    <div
+                      className={`fit-badge ${
+                        !mySlotFit.canFit
+                          ? 'fit-badge-full'
+                          : mySlotFit.fitType === 'exact' || mySlotFit.fitType === 'natural'
+                            ? 'fit-badge-good'
+                            : mySlotFit.fitType === 'secondary'
+                              ? 'fit-badge-mid'
+                              : 'fit-badge-oop'
+                      }`}
+                    >
+                      {!mySlotFit.canFit
+                        ? activeLot.card.posGroup === 'GK'
+                          ? 'GK Slot Filled'
+                          : 'XI Full'
+                        : activeLot.isMystery && !activeLot.revealed
+                          ? `Fits ${activeLot.card.posGroup} Slot`
+                          : mySlotFit.fitType === 'exact'
+                            ? `✓ Exact Fit: ${mySlotFit.targetSlotLabel}`
+                            : mySlotFit.fitType === 'natural'
+                              ? `✓ Natural Fit: ${mySlotFit.targetSlotLabel}`
+                              : mySlotFit.fitType === 'secondary'
+                                ? `~ Secondary Fit: ${mySlotFit.targetSlotLabel}`
+                                : `⚠ Out of Position (${mySlotFit.targetSlotLabel})`}
+                    </div>
+                  )}
 
                   {liveDeal && revealedBaseValue !== null && (
                     <div

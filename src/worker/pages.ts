@@ -117,7 +117,13 @@ export function renderHomePage(origin: string): string {
       }
     : undefined;
   const showcaseCenter = rawCenter
-    ? { ...rawCenter, shieldUrl: HERO_ASSETS.mbappeShield }
+    ? {
+        ...rawCenter,
+        shieldUrl: undefined,
+        imageUrl: HERO_ASSETS.mbappePortrait,
+        nationFlagUrl: HERO_ASSETS.mbappeFlag,
+        clubBadgeUrl: HERO_ASSETS.mbappeClub,
+      }
     : undefined;
   const showcaseRight = rawRight
     ? {
@@ -134,7 +140,7 @@ export function renderHomePage(origin: string): string {
     },
     {
       q: 'What makes OutbidFC different from regular football draft websites?',
-      a: 'OutbidFC supports both FC Mobile Season 27 high-OVR promo pools (108–124 OVR) and EA FC 27 real ratings (86–95 OVR), with live 4-3-3 pitch boards, mystery position reveals, steal windows, transfer bans, budget cuts, real FC cards, and broadcast OBS overlays.',
+      a: "OutbidFC is the world's first free live multiplayer auction platform built for FC Mobile Season 27 (108–124 OVR, including Winter Wonders) and EA FC 27 (86–95 OVR). It combines real-time bidding, smart position-accurate pitch boards, mystery reveals, steal tokens, chaos events, AI bots, and clean OBS overlays.",
     },
     {
       q: 'How do weekly FC Mobile updates work?',
@@ -169,13 +175,13 @@ export function renderHomePage(origin: string): string {
           <div class="hero-copy">
             <div class="eyebrow">
               <span class="live-dot"></span>
-              OutbidFC · Live Multiplayer Auction Arena
+              World&apos;s First Free FC Mobile Live Auction Arena
             </div>
             <h1 class="hero-title">
               The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
             </h1>
             <p class="hero-subtitle">
-              Host live multiplayer FC auctions on OutbidFC (Outbid FC) in seconds—zero login, authentic FC-style shield cards, 4-3-3 pitch boards, mystery reveals, steal tokens, toggleable chaos events, and clean OBS overlays.
+              Play the world&apos;s first free live multiplayer FC auction platform on OutbidFC (Outbid FC)—built for FC Mobile Season 27 &amp; EA FC 27 with zero login, Winter Wonders &amp; TOTY drops, position-smart pitch boards, mystery reveals, steal tokens, chaos events, and clean OBS overlays.
             </p>
             <div class="hero-actions">
               <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
@@ -405,7 +411,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
         </nav>
         <div class="eyebrow">
           <span class="live-dot ${isMobile ? 'dot-cyan' : 'dot-amber'}"></span>
-          ${isMobile ? 'Season 27 · Live Multiplayer Arena' : 'EA FC 27 · Creator Broadcast Edition'}
+          ${isMobile ? "World's First · FC Mobile Live Multiplayer Auction" : 'EA FC 27 · Creator Broadcast Edition'}
         </div>
         <h1 class="hero-title">
           ${isMobile ? 'FC Mobile <span class="text-gradient">Player Auction</span> Arena' : 'EA FC 27 <span class="text-gradient-gold">Player Auction</span> Arena'}
@@ -413,7 +419,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
         <p class="hero-subtitle">
           ${
             isMobile
-              ? 'The dedicated multiplayer bidding platform for FC Mobile leagues and content creators. Draft high-OVR Season 27 promo cards and Icons with live mystery reveals, steals, and custom pools.'
+              ? "The world's first dedicated live multiplayer bidding platform for FC Mobile leagues and creators. Draft Winter Wonders, Season 27 meta stars, and Icons with position-smart pitch boards, mystery reveals, steals, and custom pools."
               : 'Host live Official Stars, UCL Live, and Icons auctions with friends or AI bots. Includes one-click Chaos Arena Preset, steal windows, reserve math, and OBS clean capture.'
           }
         </p>
@@ -825,7 +831,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
         <span class="pill pill-amber">Hybrid Creator Model</span>
         <h1 class="page-h1">Free for Every Player. Built for Creators &amp; Leagues.</h1>
         <p class="hero-subtitle mx-auto">
-          OutbidFC stays 100% free and ad-free inside live auctions. Creators and Discord league organizers can unlock branded broadcast overlays and custom tournament presets.
+          The world&apos;s first live multiplayer FC Mobile &amp; EA FC 27 auction platform stays 100% free and ad-free inside live auctions. Creators and Discord league organizers can unlock branded broadcast overlays and custom tournament presets.
         </p>
       </div>
 
@@ -1320,7 +1326,7 @@ export function renderLlmsTxt(origin: string): string {
 
   return `# OutbidFC
 
-> Free real-time multiplayer football player auction simulator for FC Mobile Season 27 and EA FC 27.
+> The world's first free real-time multiplayer football player auction simulator for FC Mobile Season 27 and EA FC 27.
 
 OutbidFC (also known as Outbid FC, available at ${origin}/) lets friends, Discord leagues, and content creators host live timed player auctions with zero signup required. Features include real EA FC player ratings and cutouts, 4-3-3/4-4-2/4-2-3-1/3-5-2 pitch boards, mystery position reveals, steal tokens (+15% hijack window), unsold price cuts, toggleable chaos events (Transfer Ban, Budget Cut, Sponsor Cash, Luxury Tax, Double Value, Flash Blitz), AI Bot Managers (0–3), custom CSV/JSON pool import, automated tournament simulation, and OBS Clean Mode.
 

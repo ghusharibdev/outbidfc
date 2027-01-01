@@ -1,4 +1,4 @@
-name: Weekly FC Mobile Pool Sync (Thu 6:30 AM PKT)
+name: Weekly FC Mobile & FC 27 Auto-Sync (Thu 6:30 AM PKT)
 
 on:
   schedule:
@@ -20,23 +20,48 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python Pillow for WebP portraits
+        run: pip install --quiet pillow
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Sync permitted open JSON feeds & validate schemas
+      - name: Fetch latest EA FC ratings & sync FC 27 WebP portraits
+        run: npm run fetch:ea-cards
+
+      - name: Rebuild hero WebP assets
+        run: python3 scripts/build-hero-assets.py
+
+      - name: Validate player pools & schemas
         run: npm run sync:pools
 
-      - name: Run tests
+      - name: Build client bundles
+        run: npm run build:client
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
         run: npm test
 
-      - name: Commit updated pool JSON if changed
+      - name: Commit & deploy if player data or portraits changed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -n "$(git status --porcelain src/data/json/)" ]; then
+          if [ -n "$(git status --porcelain src/data/json/ public/portraits/ src/worker/hero-assets.ts)" ]; then
             git config user.name "outbidfc-bot"
-            git config user.email "bot@outbidfc.com"
-            git add src/data/json/
-            git commit -m "chore(data): weekly FC Mobile Thursday pool sync"
+            git config user.email "bot@outbidfc.app"
+            git add src/data/json/ public/portraits/ src/worker/hero-assets.ts
+            git commit -m "chore(data): weekly Thursday FC Mobile & FC 27 card/portrait sync"
             git push
+            if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+              npx wrangler deploy
+            fi
           else
-            echo "No new cards to commit."
+            echo "No new card or portrait changes to commit."
           fi

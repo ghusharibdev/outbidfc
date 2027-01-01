@@ -4,7 +4,7 @@ export type PositionGroup = 'GK' | 'DEF' | 'MID' | 'ATT';
 
 export type FormationKey = '4-3-3' | '4-4-2' | '4-2-3-1' | '3-5-2';
 
-export type CardRarity = 'gold' | 'promo' | 'toty' | 'ucl' | 'hero' | 'icon';
+export type CardRarity = 'gold' | 'promo' | 'winter' | 'toty' | 'ucl' | 'hero' | 'icon';
 
 export type DealRating =
   | 'STEAL'
@@ -298,7 +298,8 @@ export type ClientWsMessage =
   | { type: 'finishEarly' }
   | { type: 'pauseToggle' }
   | { type: 'restart' }
-  | { type: 'chat'; text: string };
+  | { type: 'chat'; text: string }
+  | { type: 'swapSlots'; fromSlot: number; toSlot: number };
 
 export type ServerWsMessage =
   | { type: 'welcome'; managerId: string | null; token: string | null; isSpectator: boolean; state: PublicRoomState }

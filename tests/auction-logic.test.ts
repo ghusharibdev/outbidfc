@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { getAllPools, getPoolById, getPoolsByMode, getPublicModeMeta, summarizePool } from '../src/data/pools';
 import {
   computeMaxBid,
+  evaluateSlotFit,
   findOpenSlot,
   getDealRating,
+  getSlotFitScore,
   getSlotsForFormation,
+  optimizeSquadPlacement,
+  swapSquadSlots,
 } from '../src/shared/formations';
+import type { AcquiredPlayer, PlayerCard } from '../src/shared/types';
 import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import {
@@ -85,6 +92,86 @@ describe('Formation & bidding math', () => {
     expect(getDealRating(50, 40)).toBe('OVERPAY');
     expect(getDealRating(65, 40)).toBe('MASSIVE_OVERPAY');
   });
+
+  it('optimizes 4-4-2 placement logically for real positions (exact screenshot scenario)', () => {
+    const mk = (id: string, name: string, pos: string, posGroup: PlayerCard['posGroup'], ovr: number, lotNumber: number): AcquiredPlayer => ({
+      slotIndex: lotNumber - 1,
+      slotLabel: 'UNK',
+      paid: 20,
+      deal: 'FAIR',
+      stolen: false,
+      lotNumber,
+      card: {
+        id,
+        name,
+        position: pos,
+        posGroup,
+        ovr,
+        nation: 'World',
+        club: 'Test',
+        program: 'Test',
+        rarity: 'promo',
+        baseValue: 25,
+        stats: { pac: 90, sho: 85, pas: 85, dri: 88, def: 80, phy: 80 },
+      },
+    });
+
+    const squad: AcquiredPlayer[] = [
+      mk('gk', 'Thibaut Courtois', 'GK', 'GK', 121, 1),
+      mk('rb', 'Cafu', 'RB', 'DEF', 121, 2),
+      mk('cb1', 'Gabriel', 'CB', 'DEF', 120, 3),
+      mk('cb2', 'Saliba', 'CB', 'DEF', 119, 4),
+      mk('lb1', 'Nuno Mendes', 'LB', 'DEF', 118, 5),
+      mk('rw', 'Mohamed Salah', 'RW', 'ATT', 123, 6),
+      mk('cam1', 'Zinedine Zidane', 'CAM', 'MID', 123, 7),
+      mk('cm', 'Federico Valverde', 'CM', 'MID', 121, 8),
+      mk('lb2', 'Roberto Carlos', 'LB', 'DEF', 122, 9),
+      mk('st', 'Kylian Mbappé', 'ST', 'ATT', 123, 10),
+      mk('cam2', 'Jude Bellingham', 'CAM', 'MID', 122, 11),
+    ];
+
+    const placed = optimizeSquadPlacement(squad, '4-4-2');
+    const slotOf = (id: string) => placed.find((p) => p.card.id === id)!.slotLabel;
+
+    expect(slotOf('gk')).toBe('GK');
+    expect(slotOf('rb')).toBe('RB');
+    expect(['LCB', 'RCB']).toContain(slotOf('cb1'));
+    expect(['LCB', 'RCB']).toContain(slotOf('cb2'));
+    expect(['LB', 'LM']).toContain(slotOf('lb1'));
+    expect(['LB', 'LM']).toContain(slotOf('lb2'));
+    expect(slotOf('rw')).toBe('RM');
+    expect(['LS', 'RS']).toContain(slotOf('st'));
+    expect(['LCM', 'RCM']).toContain(slotOf('cam1'));
+    expect(['LCM', 'RCM']).toContain(slotOf('cm'));
+    expect(['LS', 'RS']).toContain(slotOf('cam2'));
+
+    // Every single slotIndex must be unique 0..10
+    expect(new Set(placed.map((p) => p.slotIndex)).size).toBe(11);
+    expect(getSlotFitScore('GK', 'ST')).toBeLessThan(0);
+    expect(getSlotFitScore('ST', 'GK')).toBeLessThan(0);
+
+    // Swap outfield slots allowed; GK rejected
+    const badSwap = swapSquadSlots(placed, '4-4-2', 0, 1);
+    expect(badSwap.ok).toBe(false);
+    const okSwap = swapSquadSlots(placed, '4-4-2', 2, 3);
+    expect(okSwap.ok).toBe(true);
+  });
+
+  it('evaluates slot fits accurately across formations and blocks extra GKs', () => {
+    const gk = getAllPools()[0].players.find((p) => p.posGroup === 'GK')!;
+    const filledGk: AcquiredPlayer[] = [
+      { slotIndex: 0, slotLabel: 'GK', card: gk, paid: 25, deal: 'FAIR', stolen: false, lotNumber: 1 },
+    ];
+    for (const f of ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2'] as const) {
+      expect(evaluateSlotFit(filledGk, f, { position: 'GK', posGroup: 'GK' }).canFit).toBe(false);
+      expect(evaluateSlotFit([], f, { position: 'GK', posGroup: 'GK' }).fitType).toBe('exact');
+    }
+    expect(evaluateSlotFit([], '4-3-3', { position: 'RW', posGroup: 'ATT' })).toMatchObject({
+      canFit: true,
+      fitType: 'exact',
+      targetSlotLabel: 'RW',
+    });
+  });
 });
 
 describe('Custom pool parser', () => {
@@ -157,12 +244,24 @@ Maldini,CB,124,Icon,Icons,Italy,42,https://example.com/maldini.jpg`;
     );
   });
 
-  it('has portrait URLs across all curated pool cards', () => {
+  it('has self-hosted WebP portraits across all curated pool cards and Winter Wonders seeded', () => {
+    const publicDir = resolve(process.cwd(), 'public');
     for (const pool of getAllPools()) {
+      const seenNames = new Set<string>();
       for (const p of pool.players) {
-        expect(p.imageUrl, `Missing portrait for ${p.name}`).toMatch(/^https?:\/\//);
+        expect(p.imageUrl, `Missing portrait for ${p.name}`).toMatch(/^\/portraits\/[a-z0-9-]+\.webp$/);
+        const diskPath = resolve(publicDir, p.imageUrl!.replace(/^\//, ''));
+        expect(existsSync(diskPath), `Portrait file missing on disk: ${diskPath}`).toBe(true);
+        expect(statSync(diskPath).size, `Portrait file too small: ${diskPath}`).toBeGreaterThan(1000);
+        const norm = p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+        expect(seenNames.has(norm), `Duplicate player in ${pool.id}: ${p.name}`).toBe(false);
+        seenNames.add(norm);
       }
     }
+
+    const fcmMeta = getPoolById('fcm-weekly-meta')!;
+    const winterCards = fcmMeta.players.filter((p) => p.rarity === 'winter');
+    expect(winterCards.length).toBeGreaterThanOrEqual(20);
   });
 
   it('produces deterministic champion and standings', () => {
@@ -270,11 +369,12 @@ describe('Public privacy, clean cards & real EA FC ratings', () => {
     }
   });
 
-  it('includes real EA FC shields, club badges, flags, and GK stats in fc27-world-cup', () => {
+  it('includes real FC 27 cutouts, club badges, flags, and GK stats in fc27-world-cup', () => {
     const pool = getPoolById('fc27-world-cup')!;
     expect(pool.players.length).toBeGreaterThanOrEqual(40);
     for (const p of pool.players) {
-      expect(p.shieldUrl, `Missing shieldUrl for ${p.name}`).toMatch(/^https:\/\/ratings-images-prod\.pulse\.ea\.com\//);
+      expect(p.shieldUrl).toBeUndefined();
+      expect(p.imageUrl, `Missing portrait for ${p.name}`).toMatch(/^\/portraits\/[a-z0-9-]+\.webp$/);
       expect(p.clubBadgeUrl, `Missing clubBadgeUrl for ${p.name}`).toMatch(/^https:\/\//);
       expect(p.nationFlagUrl, `Missing nationFlagUrl for ${p.name}`).toMatch(/^https:\/\//);
       if (p.posGroup === 'GK') {
@@ -445,6 +545,7 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
     expect(home).toContain('"sameAs":["https://outbidfc.gumroad.com","https://github.com/ghusharibdev/outbidfc"]');
     expect(home).toContain('"contactType":"customer support"');
     expect(home).toContain('OutbidFC (also searched as Outbid FC)');
+    expect(home).toMatch(/world.*first/i);
 
     const sitemap = renderSitemapXml('https://outbidfc.app');
     expect(sitemap).toContain('<lastmod>2027-01-01</lastmod>');

@@ -13,7 +13,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, '..');
 
 const VALID_GROUPS = new Set(['GK', 'DEF', 'MID', 'ATT']);
-const VALID_RARITIES = new Set(['gold', 'promo', 'toty', 'ucl', 'hero', 'icon']);
+const VALID_RARITIES = new Set(['gold', 'promo', 'winter', 'toty', 'ucl', 'hero', 'icon']);
 
 function toPosGroup(pos) {
   const p = String(pos || 'ST').trim().toUpperCase();
