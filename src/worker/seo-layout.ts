@@ -134,9 +134,14 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <meta name="description" content="${escapeHtml(opts.description)}" />
   <meta name="robots" content="${robots}" />
   <link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="OutbidFC" />
   <meta property="og:title" content="${escapeHtml(opts.title)}" />

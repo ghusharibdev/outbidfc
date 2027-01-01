@@ -303,7 +303,12 @@ export function renderHomePage(origin: string): string {
         '@type': 'Organization',
         name: 'OutbidFC',
         url: `${origin}/`,
-        logo: `${origin}/apple-touch-icon.png`,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${origin}/icon-512.png`,
+          width: 512,
+          height: 512,
+        },
       },
       {
         '@context': 'https://schema.org',
@@ -649,7 +654,16 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
         datePublished: post.publishedAt,
         dateModified: post.updatedAt,
         author: { '@type': 'Organization', name: 'OutbidFC' },
-        publisher: { '@type': 'Organization', name: 'OutbidFC' },
+        publisher: {
+          '@type': 'Organization',
+          name: 'OutbidFC',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${origin}/icon-512.png`,
+            width: 512,
+            height: 512,
+          },
+        },
         mainEntityOfPage: `${origin}/blog/${post.slug}`,
       },
       {
