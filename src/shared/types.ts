@@ -270,6 +270,8 @@ export interface PublicRoomState {
   lotIndex: number;
   totalDeck: number;
   unsoldRequeued: number;
+  inAcceleratedRound?: boolean;
+  unsoldPoolCount?: number;
   activeLot: ActiveLot | null;
   activeEvent: ActiveChaosEvent | null;
   phaseEndsAt: number | null;

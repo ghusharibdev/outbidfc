@@ -2,7 +2,7 @@
 
 **Live site:** [https://outbidfc.app](https://outbidfc.app)
 
-**OutbidFC** (also known as **Outbid FC**) is the **world's first free real-time multiplayer football player auction platform** for **FC Mobile Season 27** and **EA FC 27**, built on **Cloudflare Workers + SQLite Durable Objects + Hono SSR + React 19 + Tailwind CSS v4**.
+**OutbidFC** (also known as **Outbid FC**) is the **world's first free real-time multiplayer player auction platform** for **FC Mobile Season 27** and **EA FC 27**, built on **Cloudflare Workers + SQLite Durable Objects + Hono SSR + React 19 + Tailwind CSS v4**.
 
 - **[`/fc-mobile`](https://outbidfc.app/fc-mobile)** — FC Mobile Season 27 high-OVR promo pools (108–124 OVR), Icons, Rising Stars & weekly Thursday drops.
 - **[`/fc-27`](https://outbidfc.app/fc-27)** — EA FC 27 World Cup, UCL & Icons pools with one-click **Chaos Arena Preset**.

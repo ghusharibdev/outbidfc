@@ -140,7 +140,7 @@ export function renderHomePage(origin: string): string {
     },
     {
       q: 'What makes OutbidFC different from regular football draft websites?',
-      a: "OutbidFC is the world's first free live multiplayer auction platform built for FC Mobile Season 27 (108–124 OVR, including Winter Wonders) and EA FC 27 (86–95 OVR). It combines real-time bidding, smart position-accurate pitch boards, mystery reveals, steal tokens, chaos events, AI bots, and clean OBS overlays.",
+      a: "OutbidFC is the world's first free live multiplayer auction platform built for both FC Mobile Season 27 (108–124 OVR, including Winter Wonders) and EA FC 27 (84–95 OVR). It combines real-time bidding, smart position-accurate pitch boards, mystery reveals, steal tokens, chaos events, AI bots, and clean OBS overlays.",
     },
     {
       q: 'How do weekly FC Mobile updates work?',
@@ -175,13 +175,13 @@ export function renderHomePage(origin: string): string {
           <div class="hero-copy">
             <div class="eyebrow">
               <span class="live-dot"></span>
-              World&apos;s First Free FC Mobile Live Auction Arena
+              World&apos;s First Free FC Mobile &amp; EA FC 27 Live Auction Arena
             </div>
             <h1 class="hero-title">
               The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
             </h1>
             <p class="hero-subtitle">
-              Play the world&apos;s first free live multiplayer FC auction platform on OutbidFC (Outbid FC)—built for FC Mobile Season 27 &amp; EA FC 27 with zero login, Winter Wonders &amp; TOTY drops, position-smart pitch boards, mystery reveals, steal tokens, chaos events, and clean OBS overlays.
+              Play the world&apos;s first free live multiplayer auction platform for FC Mobile &amp; EA FC 27 on OutbidFC (Outbid FC)—zero login, Winter Wonders &amp; Season 27 drops, position-smart pitch boards, mystery reveals, steal tokens, chaos events, and clean OBS overlays.
             </p>
             <div class="hero-actions">
               <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
@@ -411,7 +411,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
         </nav>
         <div class="eyebrow">
           <span class="live-dot ${isMobile ? 'dot-cyan' : 'dot-amber'}"></span>
-          ${isMobile ? "World's First · FC Mobile Live Multiplayer Auction" : 'EA FC 27 · Creator Broadcast Edition'}
+          ${isMobile ? "World's First · FC Mobile Live Multiplayer Auction" : "World's First · EA FC 27 Live Multiplayer Auction"}
         </div>
         <h1 class="hero-title">
           ${isMobile ? 'FC Mobile <span class="text-gradient">Player Auction</span> Arena' : 'EA FC 27 <span class="text-gradient-gold">Player Auction</span> Arena'}
@@ -420,7 +420,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
           ${
             isMobile
               ? "The world's first dedicated live multiplayer bidding platform for FC Mobile leagues and creators. Draft Winter Wonders, Season 27 meta stars, and Icons with position-smart pitch boards, mystery reveals, steals, and custom pools."
-              : 'Host live Official Stars, UCL Live, and Icons auctions with friends or AI bots. Includes one-click Chaos Arena Preset, steal windows, reserve math, and OBS clean capture.'
+              : "The world's first dedicated live multiplayer auction arena for EA FC 27 leagues and creators. Draft Official Stars, UCL Live, and Icons with position-smart pitch boards, mystery reveals, steals, chaos events, and clean OBS capture."
           }
         </p>
         <div class="hero-trust">

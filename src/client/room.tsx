@@ -631,6 +631,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
           <span className="mono-muted">
             Lot {room.lotIndex}/{room.totalDeck}
           </span>
+          {room.inAcceleratedRound && (
+            <span className="pill pill-amber" style={{ padding: '3px 8px', fontSize: '0.64rem' }}>
+              ⚡ Accelerated
+            </span>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm obs-hide"

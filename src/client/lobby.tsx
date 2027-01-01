@@ -754,7 +754,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                     </button>
                     <InfoTip
                       id="tip-pricedrop"
-                      text="Unsold cards return later 25% cheaper — automatically skipped if nobody needs that position."
+                      text="Unsold players wait until the Accelerated Round at the end (25% cheaper) — only if managers still need their position. Zero mid-auction repeats!"
                     />
                   </span>
 

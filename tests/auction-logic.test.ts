@@ -14,6 +14,12 @@ import {
 } from '../src/shared/formations';
 import type { AcquiredPlayer, PlayerCard } from '../src/shared/types';
 import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
+import {
+  buildAcceleratedDeck,
+  buildSmartDeck,
+  normalizePlayerName,
+  pickNextDemandedLot,
+} from '../src/shared/auction-deck';
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import {
   LICENSE_KEY_REGEX,
@@ -637,5 +643,152 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
     expect(proGumroadHtml).toContain('https://outbidfc.gumroad.com/l/custom-event-setup?wanted=true');
     expect(proGumroadHtml).not.toMatch(/ghusharibnajam/i);
     expect(proGumroadHtml).not.toMatch(/localStorage/i);
+  });
+});
+
+describe('Real-world auction deck, demand pruning & Accelerated Round', () => {
+  const makeMgr = (id: string, squad: AcquiredPlayer[] = []): ManagerState => ({
+    id,
+    name: id,
+    color: '#10b981',
+    isHost: false,
+    isBot: false,
+    ready: true,
+    connected: true,
+    budget: 200,
+    startingBudget: 200,
+    stealTokens: 1,
+    transferBanLots: 0,
+    squad,
+    totalSpent: 0,
+    passedLotNumber: null,
+  });
+
+  it('builds marquee opening set, spaces GKs >= 4 lots apart, avoids 3x group streaks & zero duplicates', () => {
+    const fcmMeta = getPoolById('fcm-weekly-meta')!;
+    // Deterministic seeded PRNG
+    let seed = 42;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+
+    const deck = buildSmartDeck(fcmMeta.players, { formation: '4-4-2', totalLots: 36 }, 2, rng);
+    expect(deck.length).toBeGreaterThanOrEqual(32);
+
+    // Zero duplicate names across entire Main Round
+    const names = deck.map((d) => normalizePlayerName(d.card.name));
+    expect(new Set(names).size).toBe(deck.length);
+
+    // Marquee opening lot is never a GK and is high OVR
+    expect(deck[0].card.posGroup).not.toBe('GK');
+    expect(deck[0].card.ovr).toBeGreaterThanOrEqual(122);
+
+    // GK spacing >= 4 lots
+    let lastGk = -10;
+    for (let i = 0; i < deck.length; i += 1) {
+      if (deck[i].card.posGroup === 'GK') {
+        expect(i - lastGk, `GKs too close at ${lastGk} and ${i}`).toBeGreaterThanOrEqual(4);
+        lastGk = i;
+      }
+    }
+
+    // No 3+ consecutive cards of same posGroup
+    for (let i = 2; i < deck.length; i += 1) {
+      const same3 =
+        deck[i].card.posGroup === deck[i - 1].card.posGroup &&
+        deck[i].card.posGroup === deck[i - 2].card.posGroup;
+      expect(same3, `3x streak of ${deck[i].card.posGroup} at index ${i}`).toBe(false);
+    }
+
+    // Strong Winter Wonders representation
+    const winterCount = deck.filter((d) => d.card.rarity === 'winter').length;
+    expect(winterCount).toBeGreaterThanOrEqual(14);
+  });
+
+  it('prunes ALL full position groups (GK + DEF) when remaining supply covers open slots and prefers exact role fit', () => {
+    const fcmMeta = getPoolById('fcm-weekly-meta')!;
+    const byPos = (pos: string) => fcmMeta.players.find((p) => p.position === pos)!;
+    const mkSq = (cards: Array<{ slotIndex: number; slotLabel: string; card: PlayerCard }>): AcquiredPlayer[] =>
+      cards.map((c, idx) => ({
+        slotIndex: c.slotIndex,
+        slotLabel: c.slotLabel,
+        card: c.card,
+        paid: 20,
+        deal: 'FAIR',
+        stolen: false,
+        lotNumber: idx + 1,
+      }));
+
+    // Both managers have GK + all 4 DEF slots filled in 4-4-2, still need MID/ATT
+    const gk = byPos('GK');
+    const lb = byPos('LB');
+    const rb = byPos('RB');
+    const cb = byPos('CB');
+    const filled = mkSq([
+      { slotIndex: 0, slotLabel: 'GK', card: gk },
+      { slotIndex: 1, slotLabel: 'LB', card: lb },
+      { slotIndex: 2, slotLabel: 'LCB', card: cb },
+      { slotIndex: 3, slotLabel: 'RCB', card: cb },
+      { slotIndex: 4, slotLabel: 'RB', card: rb },
+    ]);
+    const managers = [makeMgr('m1', filled), makeMgr('m2', filled)];
+    const mids = fcmMeta.players.filter((p) => p.posGroup === 'MID').slice(0, 8);
+    const atts = fcmMeta.players.filter((p) => p.posGroup === 'ATT').slice(0, 6);
+    const rawDeck = [
+      { card: gk, isDiscounted: false },
+      { card: lb, isDiscounted: false },
+      { card: rb, isDiscounted: false },
+      ...mids.map((card) => ({ card, isDiscounted: false })),
+      ...atts.map((card) => ({ card, isDiscounted: false })),
+    ];
+
+    const res = pickNextDemandedLot(rawDeck, managers, '4-4-2');
+    expect(res.nextItem?.card.posGroup).toBe('MID');
+    expect(res.deck.some((d) => d.card.posGroup === 'GK')).toBe(false);
+    expect(res.deck.some((d) => d.card.posGroup === 'DEF')).toBe(false);
+
+    // Role-affinity preference: manager has LB filled, needs RB -> picks RB ahead of redundant LB
+    const lbOnly = mkSq([
+      { slotIndex: 0, slotLabel: 'GK', card: gk },
+      { slotIndex: 1, slotLabel: 'LB', card: lb },
+    ]);
+    const roleDeck = [
+      { card: { ...lb, id: 'lb-extra' }, isDiscounted: false },
+      { card: { ...rb, id: 'rb-needed' }, isDiscounted: false },
+    ];
+    const rolePick = pickNextDemandedLot(roleDeck, [makeMgr('m1', lbOnly)], '4-4-2');
+    expect(rolePick.nextItem?.card.position).toBe('RB');
+  });
+
+  it('runs Accelerated Round cleanly with unsold dedup and purges filled GK positions', () => {
+    const fcmMeta = getPoolById('fcm-weekly-meta')!;
+    const gk = fcmMeta.players.find((p) => p.posGroup === 'GK')!;
+    const st = fcmMeta.players.find((p) => p.position === 'ST')!;
+    const cm = fcmMeta.players.find((p) => p.position === 'CM')!;
+
+    const managers = [
+      makeMgr('m1', [{ slotIndex: 0, slotLabel: 'GK', card: gk, paid: 20, deal: 'FAIR', stolen: false, lotNumber: 1 }]),
+      makeMgr('m2', [{ slotIndex: 0, slotLabel: 'GK', card: gk, paid: 20, deal: 'FAIR', stolen: false, lotNumber: 2 }]),
+    ];
+
+    const unsold = [
+      { card: gk, isDiscounted: true, openingBidOverride: 10 },
+      { card: st, isDiscounted: true, openingBidOverride: 15 },
+      { card: st, isDiscounted: true, openingBidOverride: 15 }, // duplicate guard
+      { card: cm, isDiscounted: true, openingBidOverride: 12 },
+    ];
+    const accel = buildAcceleratedDeck(unsold, managers, '4-3-3');
+    expect(accel.map((x) => x.card.name)).toEqual([st.name, cm.name]);
+    expect(accel.every((x) => x.isDiscounted)).toBe(true);
+  });
+
+  it("carries unified World's First positioning for both FC Mobile and EA FC 27", () => {
+    const home = renderHomePage('https://outbidfc.app');
+    const fcm = renderModePage('https://outbidfc.app', 'fc-mobile');
+    const fc27 = renderModePage('https://outbidfc.app', 'fc-27');
+    expect(home).toContain("World&apos;s First Free FC Mobile &amp; EA FC 27 Live Auction Arena");
+    expect(fcm).toContain("World's First · FC Mobile Live Multiplayer Auction");
+    expect(fc27).toContain("World's First · EA FC 27 Live Multiplayer Auction");
   });
 });

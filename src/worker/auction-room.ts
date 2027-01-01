@@ -6,10 +6,8 @@ import {
   simulateAuctionSummary,
 } from '../shared/config';
 import {
-  FORMATION_SLOTS,
   computeMaxBid,
   countOpenSlots,
-  countOpenSlotsByGroup,
   evaluateSlotFit,
   findOpenSlot,
   formatMoney,
@@ -17,6 +15,14 @@ import {
   optimizeSquadPlacement,
   swapSquadSlots,
 } from '../shared/formations';
+import {
+  buildAcceleratedDeck,
+  buildSmartDeck,
+  normalizePlayerName,
+  pickNextDemandedLot,
+  sumOpenSlotsByGroup,
+  type StoredDeckItem,
+} from '../shared/auction-deck';
 import { getPoolById } from '../data/pools';
 import type {
   ActiveChaosEvent,
@@ -35,12 +41,6 @@ import type {
   ServerWsMessage,
 } from '../shared/types';
 
-interface StoredDeckItem {
-  card: PlayerCard;
-  isDiscounted: boolean;
-  openingBidOverride?: number;
-}
-
 interface StoredRoomState {
   code: string;
   phase: RoomPhase;
@@ -51,6 +51,8 @@ interface StoredRoomState {
   managers: ManagerState[];
   tokens: Record<string, string>; // managerId -> secret token
   deck: StoredDeckItem[];
+  unsoldPool?: StoredDeckItem[];
+  inAcceleratedRound?: boolean;
   customPlayers: PlayerCard[];
   lotIndex: number;
   totalDeckInitial: number;
@@ -131,30 +133,6 @@ function tokensEqual(a: string, b: string): boolean {
     diff |= ab[i] ^ bb[i];
   }
   return diff === 0;
-}
-
-function normalizePlayerName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '');
-}
-
-function isWinterCard(card: PlayerCard): boolean {
-  return card.rarity === 'winter' || card.program.toLowerCase().includes('winter');
-}
-
-function sumOpenSlotsByGroup(managers: ManagerState[], formation: RoomConfig['formation']) {
-  const totals = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
-  for (const m of managers) {
-    const c = countOpenSlotsByGroup(m.squad, formation);
-    totals.GK += c.GK;
-    totals.DEF += c.DEF;
-    totals.MID += c.MID;
-    totals.ATT += c.ATT;
-  }
-  return totals;
 }
 
 function sanitizeName(raw: string | undefined, fallback: string): string {
@@ -320,6 +298,8 @@ export class AuctionRoom extends DurableObject<Env> {
           ? s.config.totalLots
           : Math.max(s.lotIndex, s.lotIndex + s.deck.length),
       unsoldRequeued: s.unsoldRequeued,
+      inAcceleratedRound: Boolean(s.inAcceleratedRound),
+      unsoldPoolCount: s.unsoldPool?.length ?? 0,
       activeLot,
       activeEvent: s.activeEvent,
       phaseEndsAt: s.phaseEndsAt,
@@ -362,126 +342,7 @@ export class AuctionRoom extends DurableObject<Env> {
       config.poolId === 'custom' && customPlayers.length >= 4
         ? customPlayers
         : (getPoolById(config.poolId)?.players ?? getPoolById('fcm-weekly-meta')?.players ?? []);
-
-    // Deduplicate strictly by normalized player name (preferring Winter Wonders cards if duplicate exists)
-    const dedupMap = new Map<string, PlayerCard>();
-    for (const card of shuffleSecure(rawSource)) {
-      const key = normalizePlayerName(card.name);
-      const existing = dedupMap.get(key);
-      if (!existing || (isWinterCard(card) && !isWinterCard(existing))) {
-        dedupMap.set(key, card);
-      }
-    }
-    const sourcePlayers = [...dedupMap.values()];
-
-    // Helper: pick cards within a group giving strong share to Winter Wonders when present
-    const pickGroup = (cards: PlayerCard[], limit: number): PlayerCard[] => {
-      if (limit <= 0 || cards.length === 0) return [];
-      const winter = shuffleSecure(cards.filter(isWinterCard));
-      const others = shuffleSecure(cards.filter((c) => !isWinterCard(c)));
-      if (winter.length === 0) return others.slice(0, limit);
-      const desiredWinter = Math.min(winter.length, Math.max(1, Math.ceil(limit * 0.52)));
-      const out = [...winter.slice(0, desiredWinter)];
-      out.push(...others.slice(0, Math.max(0, limit - out.length)));
-      if (out.length < limit) {
-        out.push(...winter.slice(desiredWinter, desiredWinter + (limit - out.length)));
-      }
-      return shuffleSecure(out);
-    };
-
-    const byGroup: Record<'GK' | 'DEF' | 'MID' | 'ATT', PlayerCard[]> = {
-      GK: sourcePlayers.filter((p) => p.posGroup === 'GK'),
-      DEF: sourcePlayers.filter((p) => p.posGroup === 'DEF'),
-      MID: sourcePlayers.filter((p) => p.posGroup === 'MID'),
-      ATT: sourcePlayers.filter((p) => p.posGroup === 'ATT'),
-    };
-
-    // Realistic formation- & manager-aware quotas
-    const formSlots = FORMATION_SLOTS[config.formation] ?? FORMATION_SLOTS['4-3-3'];
-    const formCounts = { GK: 0, DEF: 0, MID: 0, ATT: 0 };
-    for (const sl of formSlots) formCounts[sl.posGroup] += 1;
-
-    const neededGk = Math.min(
-      byGroup.GK.length,
-      Math.max(managerCount + 1, Math.ceil(managerCount * 1.4)),
-    );
-    const desiredTotal = Math.min(
-      sourcePlayers.length,
-      Math.max(managerCount * 11 + 2, config.totalLots),
-    );
-    const outfieldTarget = Math.max(0, desiredTotal - neededGk);
-    const totalOutfieldSlots = formCounts.DEF + formCounts.MID + formCounts.ATT;
-    const targetDef = Math.min(
-      byGroup.DEF.length,
-      Math.round((outfieldTarget * formCounts.DEF) / totalOutfieldSlots),
-    );
-    const targetMid = Math.min(
-      byGroup.MID.length,
-      Math.round((outfieldTarget * formCounts.MID) / totalOutfieldSlots),
-    );
-    const targetAtt = Math.min(
-      byGroup.ATT.length,
-      Math.max(0, outfieldTarget - targetDef - targetMid),
-    );
-
-    const selected: PlayerCard[] = [
-      ...pickGroup(byGroup.GK, neededGk),
-      ...pickGroup(byGroup.DEF, targetDef),
-      ...pickGroup(byGroup.MID, targetMid),
-      ...pickGroup(byGroup.ATT, targetAtt),
-    ];
-
-    const usedKeys = new Set(selected.map((c) => normalizePlayerName(c.name)));
-    if (selected.length < desiredTotal) {
-      const leftoverOutfield = shuffleSecure(
-        sourcePlayers.filter((p) => p.posGroup !== 'GK' && !usedKeys.has(normalizePlayerName(p.name))),
-      );
-      selected.push(...leftoverOutfield.slice(0, desiredTotal - selected.length));
-    }
-
-    // Anti-streak interleaving:
-    // - Never 2 GKs within 4 lots of each other
-    // - Never 3+ cards of the same posGroup consecutively
-    // - Spread Winter Wonders cards evenly across the deck
-    const remaining = [...selected];
-    const ordered: PlayerCard[] = [];
-    let lastGkIdx = -10;
-
-    while (remaining.length > 0) {
-      const prev1 = ordered[ordered.length - 1]?.posGroup;
-      const prev2 = ordered[ordered.length - 2]?.posGroup;
-      const prevWinter = ordered[ordered.length - 1] ? isWinterCard(ordered[ordered.length - 1]) : false;
-      const needMoreSpacing = ordered.length - lastGkIdx < 4;
-
-      let pool = remaining.filter((c) => {
-        if (c.posGroup === 'GK' && needMoreSpacing) return false;
-        if (prev1 && prev2 && prev1 === prev2 && c.posGroup === prev1) return false;
-        return true;
-      });
-      if (pool.length === 0) {
-        pool = remaining.filter((c) => !(c.posGroup === 'GK' && ordered.length - lastGkIdx < 2));
-      }
-      if (pool.length === 0) pool = remaining;
-
-      // Alternate event freshness gently when Winter Wonders cards are available
-      const altPool = pool.filter((c) => isWinterCard(c) !== prevWinter);
-      const pickFrom = altPool.length > 0 && secureRandomFloat() < 0.72 ? altPool : pool;
-
-      // Slightly bias against picking GK right at lot 1 unless small deck
-      const nonGk = pickFrom.filter((c) => c.posGroup !== 'GK');
-      const finalPool = ordered.length === 0 && nonGk.length > 0 ? nonGk : pickFrom;
-
-      const chosen = finalPool[secureRandomInt(finalPool.length)];
-      ordered.push(chosen);
-      if (chosen.posGroup === 'GK') lastGkIdx = ordered.length - 1;
-      const idx = remaining.indexOf(chosen);
-      if (idx >= 0) remaining.splice(idx, 1);
-    }
-
-    return ordered.map((card) => ({
-      card,
-      isDiscounted: false,
-    }));
+    return buildSmartDeck(rawSource, config, managerCount, secureRandomFloat);
   }
 
   private ensureBots(s: StoredRoomState): void {
@@ -559,6 +420,8 @@ export class AuctionRoom extends DurableObject<Env> {
         ],
         tokens: { [hostId]: hostToken },
         deck: [],
+        unsoldPool: [],
+        inAcceleratedRound: false,
         customPlayers,
         lotIndex: 0,
         totalDeckInitial: config.totalLots,
@@ -816,6 +679,8 @@ export class AuctionRoom extends DurableObject<Env> {
           return;
         }
         s.deck = this.buildDeck(s.config, s.customPlayers, s.managers.length);
+        s.unsoldPool = [];
+        s.inAcceleratedRound = false;
         s.totalDeckInitial = s.deck.length;
         s.lotIndex = 0;
         s.unsoldRequeued = 0;
@@ -967,6 +832,8 @@ export class AuctionRoom extends DurableObject<Env> {
         s.lotIndex = 0;
         s.unsoldRequeued = 0;
         s.deck = [];
+        s.unsoldPool = [];
+        s.inAcceleratedRound = false;
         for (const m of s.managers) {
           m.budget = s.config.startingBudget;
           m.startingBudget = s.config.startingBudget;
@@ -1190,27 +1057,35 @@ export class AuctionRoom extends DurableObject<Env> {
         }
       }
     } else {
-      // Unsold lot — smart price-cut re-queue only if someone still naturally needs this position group
+      // Real auction flow: NEVER re-insert unsold cards mid-round!
+      // Move unsold cards into unsoldPool for the Accelerated Round at the end (max 1 pass ever).
       const openByGroup = sumOpenSlotsByGroup(s.managers, s.config.formation);
       const stillNeeded = openByGroup[lot.card.posGroup] > 0;
-      if (s.config.priceDropEnabled && !lot.isDiscounted && stillNeeded && s.deck.length >= 2) {
+      if (!s.unsoldPool) s.unsoldPool = [];
+      const alreadyQueued = s.unsoldPool.some(
+        (x) => normalizePlayerName(x.card.name) === normalizePlayerName(lot.card.name),
+      );
+      if (
+        s.config.priceDropEnabled &&
+        !lot.isDiscounted &&
+        !s.inAcceleratedRound &&
+        !alreadyQueued &&
+        stillNeeded
+      ) {
         const discounted = Math.max(
           s.config.minReservePerSlot,
           Math.round(lot.openingBid * (1 - s.config.priceDropPercent / 100)),
         );
-        const minGap = Math.min(s.deck.length, 6);
-        const maxGap = Math.min(s.deck.length, Math.max(minGap, Math.min(10, Math.floor(s.deck.length * 0.65))));
-        const insertAt = minGap + (maxGap > minGap ? secureRandomInt(maxGap - minGap + 1) : 0);
-        s.deck.splice(insertAt, 0, {
+        s.unsoldPool.push({
           card: lot.card,
           isDiscounted: true,
           openingBidOverride: discounted,
         });
         s.unsoldRequeued += 1;
-        lot.statusText = `UNSOLD — returning later with ${s.config.priceDropPercent}% Price Cut (${formatMoney(discounted)})`;
+        lot.statusText = `UNSOLD — set aside for Accelerated Round (-${s.config.priceDropPercent}%)`;
         this.pushFeed(s, {
           kind: 'unsold',
-          text: `${lot.card.name} went unsold — re-queued later at ${formatMoney(discounted)}.`,
+          text: `${lot.card.name} went unsold — moved to Accelerated Round (${formatMoney(discounted)}).`,
         });
       } else {
         lot.statusText = 'UNSOLD — passed over.';
@@ -1348,23 +1223,65 @@ export class AuctionRoom extends DurableObject<Env> {
       }
     }
 
-    // Hard purge unneeded GKs whenever all managers already have their GK filled
-    const openByGroup = sumOpenSlotsByGroup(s.managers, s.config.formation);
-    if (openByGroup.GK === 0) {
-      s.deck = s.deck.filter((item) => item.card.posGroup !== 'GK');
-    }
-
     const anyoneNeedsPlayers = s.managers.some(
       (m) => countOpenSlots(m.squad, s.config.formation) > 0,
     );
-    if (!anyoneNeedsPlayers || s.deck.length === 0) {
+    if (!anyoneNeedsPlayers) {
       this.finishAuction(s);
       return;
+    }
+
+    // Trigger Accelerated Round ONCE at the end of Main Round if managers still need players
+    if (!s.inAcceleratedRound && s.deck.length === 0 && (s.unsoldPool?.length ?? 0) > 0) {
+      const accel = buildAcceleratedDeck(s.unsoldPool ?? [], s.managers, s.config.formation);
+      s.unsoldPool = [];
+      if (accel.length > 0) {
+        s.deck = accel;
+        s.inAcceleratedRound = true;
+        this.pushFeed(s, {
+          kind: 'event',
+          text: `⚡ ACCELERATED ROUND! ${accel.length} unsold player${accel.length === 1 ? '' : 's'} return at ${s.config.priceDropPercent}% off for remaining squad slots!`,
+        });
+      }
+    }
+
+    // Live demand pruning across ALL positions (GK, DEF, MID, ATT) + role-affinity pick
+    const picked = pickNextDemandedLot(s.deck, s.managers, s.config.formation);
+    s.deck = picked.deck;
+    if (!picked.nextItem) {
+      // If Main Round pruned down to 0 before Accelerated Round, try Accelerated Round once
+      if (!s.inAcceleratedRound && (s.unsoldPool?.length ?? 0) > 0) {
+        const accel = buildAcceleratedDeck(s.unsoldPool ?? [], s.managers, s.config.formation);
+        s.unsoldPool = [];
+        if (accel.length > 0) {
+          s.deck = accel;
+          s.inAcceleratedRound = true;
+          this.pushFeed(s, {
+            kind: 'event',
+            text: `⚡ ACCELERATED ROUND! ${accel.length} unsold player${accel.length === 1 ? '' : 's'} return at ${s.config.priceDropPercent}% off for remaining squad slots!`,
+          });
+          const retry = pickNextDemandedLot(s.deck, s.managers, s.config.formation);
+          s.deck = retry.deck;
+          if (!retry.nextItem) {
+            this.finishAuction(s);
+            return;
+          }
+          picked.nextItem = retry.nextItem;
+        } else {
+          this.finishAuction(s);
+          return;
+        }
+      } else {
+        this.finishAuction(s);
+        return;
+      }
     }
 
     if (!skipEvent) {
       const evt = this.rollChaosEvent(s);
       if (evt) {
+        // Put the peeked item back at the front so the event fires before this lot!
+        s.deck.unshift(picked.nextItem);
         s.activeEvent = evt;
         s.phase = 'event';
         s.phaseEndsAt = evt.endsAt;
@@ -1378,30 +1295,7 @@ export class AuctionRoom extends DurableObject<Env> {
       }
     }
 
-    // Demand-driven selection: pick the first card in deck that gives at least one manager a natural/exact/secondary fit
-    let pickIdx = s.deck.findIndex((item) => {
-      if (openByGroup[item.card.posGroup] <= 0) return false;
-      return s.managers.some((m) => {
-        const fit = evaluateSlotFit(m.squad, s.config.formation, item.card);
-        return fit.canFit && fit.fitType !== 'out_of_pos';
-      });
-    });
-    if (pickIdx < 0) {
-      pickIdx = s.deck.findIndex((item) => openByGroup[item.card.posGroup] > 0);
-    }
-    if (pickIdx < 0) {
-      // Only flex slots left — pick next non-GK card so managers can finish 11/11
-      pickIdx = s.deck.findIndex((item) => item.card.posGroup !== 'GK');
-    }
-    if (pickIdx < 0) {
-      this.finishAuction(s);
-      return;
-    }
-    const [nextItem] = s.deck.splice(pickIdx, 1);
-    if (!nextItem) {
-      this.finishAuction(s);
-      return;
-    }
+    const nextItem = picked.nextItem;
 
     s.lotIndex += 1;
     const isDoubleValue = s.activeEvent?.type === 'doubleValue';
