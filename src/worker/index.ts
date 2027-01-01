@@ -36,7 +36,7 @@ function generateRoomCode(): string {
 
 const app = new Hono<{ Bindings: Env }>();
 
-// Canonical 301 redirects (apex HTTPS only)
+// Canonical 301 redirects (apex HTTPS only) + clear cached QUIC Alt-Svc + cache policies
 app.use('*', async (c, next) => {
   const url = new URL(c.req.url);
   if (
@@ -46,6 +46,16 @@ app.use('*', async (c, next) => {
     return c.redirect(`https://outbidfc.app${url.pathname}${url.search}`, 301);
   }
   await next();
+  // Evict previously cached HTTP/3 Alt-Svc hints on mobile networks that drop UDP/443
+  c.header('Alt-Svc', 'clear');
+  if (!c.res.headers.has('Cache-Control')) {
+    const p = url.pathname;
+    if (p.startsWith('/room/') || p.startsWith('/api/')) {
+      c.header('Cache-Control', 'no-store');
+    } else if (c.req.method === 'GET' && c.res.status === 200) {
+      c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    }
+  }
 });
 
 // SEO & SSR Pages

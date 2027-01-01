@@ -94,6 +94,7 @@ textarea:focus-visible {
   backdrop-filter: blur(16px);
   background: rgba(7, 10, 15, 0.82);
   border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top);
 }
 
 .header-inner {
@@ -888,7 +889,7 @@ textarea:focus-visible {
 }
 
 /* Footer */
-.site-footer { border-top: 1px solid var(--border); padding: 46px 0 26px; background: #05070b; }
+.site-footer { border-top: 1px solid var(--border); padding: 46px 0 calc(28px + env(safe-area-inset-bottom)); background: #05070b; }
 .footer-grid { display: grid; grid-template-columns: 1.8fr 1fr 1fr; gap: 28px; }
 @media (max-width: 720px) { .footer-grid { grid-template-columns: 1fr; } }
 .footer-brand { margin-bottom: 10px; }
@@ -1674,3 +1675,79 @@ textarea:focus-visible {
 
 .toggle-chip-on { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
 .toggle-chip-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+/* Accessibility, mobile tap ergonomics, safe areas & reconnect banner */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  background: #34d399;
+  color: #02130c;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 12px 18px;
+  border-radius: 0 0 12px 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  left: 0;
+  top: env(safe-area-inset-top);
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+a,
+button,
+summary,
+input,
+select,
+textarea,
+.btn,
+.tab-btn,
+.nav-link {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reconnect-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 16px;
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+@media (max-width: 1120px) {
+  .room-arena {
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  .btn:not(.btn-sm),
+  .tab-btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

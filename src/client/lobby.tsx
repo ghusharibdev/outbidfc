@@ -34,6 +34,30 @@ Jude Bellingham,CAM,122,TOTY,Real Madrid,England,39
 Vinicius Jr,LW,122,UCL Live,Real Madrid,Brazil,42
 Gianluigi Buffon,GK,122,Winter Wonders,Icons,Italy,34`;
 
+async function fetchWithRetry(
+  url: string,
+  init?: RequestInit,
+  retries = 2,
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const res = await fetch(url, init);
+      if (res.status >= 500 && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
 const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   const [tab, setTab] = useState<'create' | 'join' | 'custom'>('create');
   const [mode, setMode] = useState<GameMode>(defaultMode);
@@ -68,7 +92,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/pools')
+    fetchWithRetry('/api/pools')
       .then((r) => r.json() as Promise<PoolsPayload>)
       .then((data) => setPools(data))
       .catch(() => {
@@ -128,7 +152,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
         customPlayers = parsed.players;
       }
 
-      const res = await fetch('/api/rooms', {
+      const res = await fetchWithRetry('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -188,7 +212,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
       }
       window.location.href = `/room/${data.code}`;
     } catch {
-      setError('Network error while creating room. Please try again.');
+      setError('Connection hiccup while creating your room. Check your signal and tap Create again.');
       setSubmitting(false);
     }
   };

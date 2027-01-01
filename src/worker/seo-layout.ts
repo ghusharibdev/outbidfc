@@ -1,3 +1,5 @@
+import { INLINE_STYLES } from './inline-styles';
+
 export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -44,7 +46,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
     key: NonNullable<SeoShellOptions['activeNav']>,
   ) => {
     const active = opts.activeNav === key;
-    return `<a href="${href}" class="nav-link ${active ? 'nav-link-active' : ''}">${label}</a>`;
+    return `<a href="${href}" class="nav-link ${active ? 'nav-link-active' : ''}"${active ? ' aria-current="page"' : ''}>${label}</a>`;
   };
 
   const headerHtml = opts.minimalChrome
@@ -127,7 +129,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${escapeHtml(opts.title)}</title>
   <meta name="description" content="${escapeHtml(opts.description)}" />
   <meta name="robots" content="${robots}" />
@@ -152,12 +154,14 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <meta name="theme-color" content="#070A0F" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/styles.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" /></noscript>
+  <style id="outbidfc-styles">${INLINE_STYLES}</style>
   ${preloadTags}
   ${ldTags}
 </head>
 <body class="${escapeHtml(opts.bodyClass ?? 'page-body')}">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   ${headerHtml}
   ${opts.content}
   ${footerHtml}

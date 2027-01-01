@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev:client": "vite build --watch",
-    "build:client": "vite build",
+    "build:client": "vite build && node scripts/inline-css.mjs",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types",
     "test": "vitest run",

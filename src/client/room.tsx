@@ -98,6 +98,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   }, [room]);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const reconnectNowRef = useRef<() => void>(() => {});
   const prevPhaseRef = useRef<string | null>(null);
   const prevBidRef = useRef<number>(0);
   const prevSecRef = useRef<number>(99);
@@ -260,10 +261,33 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       };
     };
 
+    const triggerImmediateReconnect = () => {
+      if (closedByUnmount) return;
+      const ws = wsRef.current;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      connect();
+    };
+    reconnectNowRef.current = triggerImmediateReconnect;
+
+    const handleOnline = () => triggerImmediateReconnect();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') triggerImmediateReconnect();
+    };
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+
     connect();
 
     return () => {
       closedByUnmount = true;
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (retryTimer) clearTimeout(retryTimer);
       wsRef.current?.close();
     };
@@ -447,6 +471,24 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
           )}
         </div>
       </header>
+
+      {/* Accessible Reconnect Banner when offline/reconnecting */}
+      {!connected && !obsMode && room && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="reconnect-banner"
+        >
+          <span>Reconnecting to live room…</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => reconnectNowRef.current()}
+          >
+            Retry now
+          </button>
+        </div>
+      )}
 
       {/* Subtle Toast */}
       {toast && (

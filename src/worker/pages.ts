@@ -141,7 +141,7 @@ export function renderHomePage(origin: string): string {
     .join('');
 
   const content = `
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="hero-section">
       <div class="container">
         <div class="hero-grid">
@@ -358,7 +358,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
       ];
 
   const content = `
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="hero-section hero-compact">
       <div class="container">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
@@ -530,7 +530,7 @@ export function renderBlogIndexPage(origin: string): string {
   ).join('');
 
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <span>Guides</span>
@@ -599,7 +599,7 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
     .join('');
 
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <a href="/blog">Guides</a> <span>/</span> <span>${escapeHtml(post.category)}</span>
@@ -721,7 +721,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
     : '';
 
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <span>Creator Pro</span>
@@ -819,7 +819,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
 
 export function renderProSuccessPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow" style="text-align:center; padding: 60px 20px;">
       <span class="pill pill-emerald" style="margin-bottom: 14px;">Payment Confirmed</span>
       <h1 class="page-h1">Welcome to OutbidFC Creator Pro!</h1>
@@ -846,7 +846,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
 export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <span>Terms of Service</span>
@@ -899,7 +899,7 @@ export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc
 export function renderPrivacyPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <span>Privacy Policy</span>
@@ -943,7 +943,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'support@outbid
 export function renderRefundPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const updated = 'December 31, 2026';
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span>/</span> <span>Refund Policy</span>
@@ -1018,7 +1018,7 @@ ${entries}
 
 export function renderNotFoundPage(origin: string): string {
   const content = `
-  <main class="section">
+  <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow" style="text-align:center; padding: 60px 20px;">
       <span class="pill pill-rose" style="margin-bottom: 14px;">404 · Not Found</span>
       <h1 class="page-h1">That Pitch Doesn&apos;t Exist</h1>
