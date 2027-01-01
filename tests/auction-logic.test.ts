@@ -9,6 +9,13 @@ import {
 import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config';
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import {
+  LICENSE_KEY_REGEX,
+  generateLicenseKey,
+  parsePaddleEvent,
+  sanitizeChannelName,
+  sanitizeHexColor,
+} from '../src/shared/license';
+import {
   renderBlogIndexPage,
   renderBlogPostPage,
   renderHomePage,
@@ -16,6 +23,7 @@ import {
   renderModePage,
   renderPrivacyPage,
   renderProPage,
+  renderProSuccessPage,
 } from '../src/worker/pages';
 import type { ManagerState } from '../src/shared/types';
 
@@ -307,5 +315,110 @@ describe('Public privacy, clean cards & real EA FC ratings', () => {
     expect(llms).toContain(`${origin}/fc-mobile`);
     expect(llms).toContain(`${origin}/fc-27`);
     expect(llms).toContain(`${origin}/blog`);
+  });
+});
+
+describe('Creator Pro license store helpers & Paddle checkout UI', () => {
+  const proPrice = 'pri_01mb67hzw0fmwf3p0fc5nswrz8';
+  const setupPrice = 'pri_01mb67kc66xrz33r4hz7qp71m3';
+
+  it('generates unique valid OFC license keys', () => {
+    const keys = new Set<string>();
+    for (let i = 0; i < 20; i += 1) {
+      const k = generateLicenseKey();
+      expect(k).toMatch(LICENSE_KEY_REGEX);
+      keys.add(k);
+    }
+    expect(keys.size).toBe(20);
+  });
+
+  it('sanitizes channel names and hex accent colors', () => {
+    expect(sanitizeChannelName('  My\u0007Channel  ')).toBe('MyChannel');
+    expect(sanitizeChannelName('A'.repeat(50))).toHaveLength(32);
+    expect(sanitizeHexColor('#38BDF8')).toBe('#38bdf8');
+    expect(sanitizeHexColor('not-a-color')).toBe('#10b981');
+  });
+
+  it('parses Paddle transaction and subscription lifecycle events', () => {
+    const txnPro = parsePaddleEvent(
+      {
+        event_id: 'evt_1',
+        event_type: 'transaction.completed',
+        data: {
+          id: 'txn_01pro',
+          subscription_id: 'sub_01',
+          customer_id: 'ctm_01',
+          items: [{ price: { id: proPrice } }],
+        },
+      },
+      proPrice,
+      setupPrice,
+    );
+    expect(txnPro).toMatchObject({
+      action: 'grant',
+      plan: 'pro',
+      status: 'active',
+      transactionId: 'txn_01pro',
+      subscriptionId: 'sub_01',
+    });
+
+    const txnSetup = parsePaddleEvent(
+      {
+        event_id: 'evt_2',
+        event_type: 'transaction.completed',
+        data: {
+          id: 'txn_01setup',
+          customer_id: 'ctm_02',
+          items: [{ price: { id: setupPrice } }],
+        },
+      },
+      proPrice,
+      setupPrice,
+    );
+    expect(txnSetup).toMatchObject({ action: 'grant', plan: 'setup', status: 'active' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_3', event_type: 'subscription.activated', data: { id: 'sub_02' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'grant', plan: 'pro', status: 'active', subscriptionId: 'sub_02' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_4', event_type: 'subscription.updated', data: { id: 'sub_02', status: 'past_due' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'status', status: 'past_due' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_5', event_type: 'subscription.canceled', data: { id: 'sub_02' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'status', status: 'canceled' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_6', event_type: 'subscription.past_due', data: { id: 'sub_02' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'status', status: 'past_due' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_7', event_type: 'subscription.resumed', data: { id: 'sub_02' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'grant', plan: 'pro', status: 'active' });
+
+    expect(
+      parsePaddleEvent({ event_id: 'evt_8', event_type: 'customer.created', data: { id: 'ctm_03' } }, proPrice, setupPrice),
+    ).toMatchObject({ action: 'ignore' });
+  });
+
+  it('renders Paddle error handling on /pro and key activation UI on /pro/success', () => {
+    const proHtml = renderProPage('https://outbidfc.app', {
+      checkoutUrl: '',
+      paddleEnv: 'production',
+      paddleClientToken: 'live_test_token',
+      paddleProPriceId: proPrice,
+      paddleSetupPriceId: setupPrice,
+      supportEmail: 'support@outbidfc.app',
+    });
+    expect(proHtml).toContain('id="paddle-checkout-status"');
+    expect(proHtml).toContain('checkout.completed');
+    expect(proHtml).toContain('/pro/success?txn=');
+    expect(proHtml).not.toMatch(/localStorage/i);
+
+    const successHtml = renderProSuccessPage('https://outbidfc.app', 'support@outbidfc.app');
+    expect(successHtml).toContain('id="pro-activate-form"');
+    expect(successHtml).toContain('/api/pro/claim?txn=');
+    expect(successHtml).toContain('/api/pro/verify');
   });
 });

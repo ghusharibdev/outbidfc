@@ -12,6 +12,10 @@
       {
         "name": "AUCTION_ROOMS",
         "class_name": "AuctionRoom"
+      },
+      {
+        "name": "LICENSES",
+        "class_name": "LicenseStore"
       }
     ]
   },
@@ -19,6 +23,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["AuctionRoom"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["LicenseStore"]
     }
   ],
   "observability": {

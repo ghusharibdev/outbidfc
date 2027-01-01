@@ -65,6 +65,9 @@ function readInitialMyId(roomCode: string, initialRoom: PublicRoomState | null):
   return null;
 }
 
+const PRO_STORAGE_KEY = 'outbidfc_pro_key';
+const PRO_ACCENT_SWATCHES = ['#10b981', '#38bdf8', '#f59e0b', '#f43f5e', '#a78bfa', '#ec4899'];
+
 const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const qs = useMemo(() => new URLSearchParams(window.location.search), []);
   const initialRoom = useMemo(() => readInitialRoomState(roomCode), [roomCode]);
@@ -72,6 +75,15 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   const [obsMode, setObsMode] = useState(qs.get('obs') === '1');
   const [muted, setMuted] = useState(false);
   const [brandName, setBrandName] = useState('');
+  const [proKey, setProKey] = useState('');
+  const [proActive, setProActive] = useState(false);
+  const [proPlan, setProPlan] = useState<'pro' | 'setup' | null>(null);
+  const [brandAccent, setBrandAccent] = useState('#10b981');
+  const [proModalOpen, setProModalOpen] = useState(false);
+  const [proInput, setProInput] = useState('');
+  const [proError, setProError] = useState<string | null>(null);
+  const [proSaving, setProSaving] = useState(false);
+  const [copiedObs, setCopiedObs] = useState(false);
 
   const [room, setRoom] = useState<PublicRoomState | null>(initialRoom);
   const [notFound, setNotFound] = useState(initialNotFound);
@@ -129,6 +141,156 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
   useEffect(() => {
     sounds.muted = muted;
   }, [muted]);
+
+  // Verify saved or URL-provided Creator Pro license key on mount
+  useEffect(() => {
+    let candidate = (qs.get('pro') ?? '').trim().toUpperCase();
+    if (!candidate) {
+      try {
+        candidate = (localStorage.getItem(PRO_STORAGE_KEY) ?? '').trim().toUpperCase();
+      } catch {
+        candidate = '';
+      }
+    }
+    if (!candidate) return;
+    let cancelled = false;
+    fetch('/api/pro/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: candidate }),
+    })
+      .then((r) => r.json() as Promise<{ active?: boolean; plan?: 'pro' | 'setup'; channelName?: string; accentColor?: string }>)
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.active) {
+          setProKey(candidate);
+          setProActive(true);
+          setProPlan(data.plan ?? 'pro');
+          if (typeof data.channelName === 'string') setBrandName(data.channelName);
+          if (typeof data.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(data.accentColor)) {
+            setBrandAccent(data.accentColor.toLowerCase());
+          }
+          if (qs.get('obs') !== '1') {
+            try {
+              localStorage.setItem(PRO_STORAGE_KEY, candidate);
+            } catch {
+              // Ignore storage errors
+            }
+          }
+        } else if (qs.get('obs') !== '1') {
+          try {
+            localStorage.removeItem(PRO_STORAGE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .catch(() => {
+        // Keep free mode quietly on transient network error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qs]);
+
+  const handleUnlockPro = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const key = proInput.trim().toUpperCase();
+    if (!key) {
+      setProError('Enter your OFC-XXXX-XXXX-XXXX Creator Pro key.');
+      return;
+    }
+    setProSaving(true);
+    setProError(null);
+    try {
+      const res = await fetch('/api/pro/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key }),
+      });
+      const data = (await res.json()) as {
+        active?: boolean;
+        plan?: 'pro' | 'setup';
+        channelName?: string;
+        accentColor?: string;
+        error?: string;
+      };
+      if (data?.active) {
+        setProKey(key);
+        setProActive(true);
+        setProPlan(data.plan ?? 'pro');
+        setBrandName(data.channelName ?? '');
+        if (data.accentColor && /^#[0-9a-f]{6}$/i.test(data.accentColor)) {
+          setBrandAccent(data.accentColor.toLowerCase());
+        }
+        try {
+          localStorage.setItem(PRO_STORAGE_KEY, key);
+        } catch {
+          // Ignore storage errors
+        }
+        setProInput('');
+        showToast('Creator Pro unlocked! Watermark removed.');
+      } else {
+        setProError(data?.error || 'Key not found or subscription is inactive.');
+      }
+    } catch {
+      setProError('Could not verify key right now. Please try again.');
+    } finally {
+      setProSaving(false);
+    }
+  };
+
+  const handleSaveProPrefs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!proKey) return;
+    setProSaving(true);
+    setProError(null);
+    try {
+      const res = await fetch('/api/pro/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key: proKey,
+          channelName: brandName,
+          accentColor: brandAccent,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; channelName?: string; accentColor?: string; error?: string };
+      if (!res.ok || !data?.ok) {
+        setProError(data?.error || 'Could not save branding preferences.');
+      } else {
+        if (typeof data.channelName === 'string') setBrandName(data.channelName);
+        if (typeof data.accentColor === 'string') setBrandAccent(data.accentColor);
+        showToast('Branding saved!');
+      }
+    } catch {
+      setProError('Could not reach server to save branding.');
+    } finally {
+      setProSaving(false);
+    }
+  };
+
+  const handleRemovePro = () => {
+    try {
+      localStorage.removeItem(PRO_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setProKey('');
+    setProActive(false);
+    setProPlan(null);
+    setBrandAccent('#10b981');
+    setProError(null);
+    showToast('Creator Pro key removed from this browser.');
+  };
+
+  const copyCleanObsUrl = () => {
+    if (!proKey) return;
+    const url = `${window.location.origin}/room/${roomCode}?obs=1&pro=${encodeURIComponent(proKey)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedObs(true);
+    setTimeout(() => setCopiedObs(false), 1800);
+  };
 
   useEffect(() => {
     if (!room) return;
@@ -401,8 +563,13 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       ? getDealRating(activeLot.currentBid, revealedBaseValue)
       : null;
 
+  const rootStyle =
+    proActive && brandAccent && brandAccent !== '#10b981'
+      ? ({ '--emerald': brandAccent, '--emerald-bright': brandAccent } as React.CSSProperties)
+      : undefined;
+
   return (
-    <div className={obsMode ? 'obs-mode' : ''}>
+    <div className={obsMode ? 'obs-mode' : ''} style={rootStyle}>
       {/* Top Broadcast Bar */}
       <header className="room-topbar">
         <div className="room-topbar-left">
@@ -448,6 +615,17 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             style={{ padding: '5px 10px' }}
           >
             {obsMode ? 'Exit OBS Mode' : 'OBS Clean'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm obs-hide ${proActive ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => {
+              setProError(null);
+              setProModalOpen(true);
+            }}
+            style={{ padding: '5px 10px' }}
+          >
+            {proActive ? '★ Brand' : 'Brand'}
           </button>
           {isHost && room.phase !== 'lobby' && room.phase !== 'finished' && (
             <>
@@ -648,14 +826,16 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             style={{
               padding: 12,
               borderRadius: 12,
-              background: 'rgba(245,158,11,0.05)',
-              border: '1px solid rgba(245,158,11,0.2)',
+              background: proActive ? 'rgba(16,185,129,0.07)' : 'rgba(245,158,11,0.05)',
+              border: proActive ? '1px solid rgba(52,211,153,0.35)' : '1px solid rgba(245,158,11,0.2)',
               fontSize: '0.78rem',
               display: 'grid',
               gap: 8,
             }}
           >
-            <strong style={{ color: '#fcd34d' }}>OBS Studio Overlay</strong>
+            <strong style={{ color: proActive ? '#6ee7b7' : '#fcd34d' }}>
+              {proActive ? '★ Creator Pro Active' : 'OBS Studio Overlay'}
+            </strong>
             <input
               className="input"
               placeholder="Channel tag (e.g. YourChannel)"
@@ -663,9 +843,41 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
               onChange={(e) => setBrandName(e.target.value)}
               style={{ padding: '6px 9px', fontSize: '0.78rem' }}
             />
-            <a href="/pro" style={{ color: '#38bdf8', fontWeight: 600 }}>
-              Remove Watermark with Creator Pro →
-            </a>
+            {proActive ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ flex: '1 1 auto' }}
+                  onClick={() => {
+                    setProError(null);
+                    setProModalOpen(true);
+                  }}
+                >
+                  Customize
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ flex: '1 1 auto' }}
+                  onClick={copyCleanObsUrl}
+                >
+                  {copiedObs ? '✓ Copied' : 'OBS URL'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ color: '#7dd3fc', padding: '5px 8px' }}
+                onClick={() => {
+                  setProError(null);
+                  setProModalOpen(true);
+                }}
+              >
+                Remove Watermark / Enter Key →
+              </button>
+            )}
           </div>
         </aside>
 
@@ -1389,10 +1601,135 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
         </aside>
       </main>
 
-      {/* Subtle OBS Watermark */}
-      <div className="obs-watermark">
-        {brandName.trim() ? `${brandName.trim()} · OutbidFC` : 'OutbidFC'}
-      </div>
+      {/* Creator Pro Branding Modal */}
+      {proModalOpen && !obsMode && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 75,
+            background: 'rgba(5,7,11,0.88)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <div className="surface-card" style={{ width: '100%', maxWidth: 440, display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <h2 style={{ fontSize: '1.25rem' }}>
+                {proActive ? 'OBS Branding Settings' : 'Creator Pro Unlock'}
+              </h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setProModalOpen(false)}
+                aria-label="Close branding modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            {proActive ? (
+              <form onSubmit={handleSaveProPrefs} style={{ display: 'grid', gap: 12 }}>
+                <div className="pill pill-emerald" style={{ justifySelf: 'start' }}>
+                  {proPlan === 'setup' ? 'Custom Event Setup Active' : 'Creator Pro Active'}
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="pro-channel-input" style={{ display: 'block', marginBottom: 6 }}>
+                    Custom Channel Name (blank = no watermark)
+                  </label>
+                  <input
+                    id="pro-channel-input"
+                    className="input"
+                    maxLength={32}
+                    placeholder="Leave blank for zero watermark"
+                    value={brandName}
+                    onChange={(e) => setBrandName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <div className="field-label" style={{ marginBottom: 6 }}>Brand Accent Color</div>
+                  <div className="pro-swatch-row">
+                    {PRO_ACCENT_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Select accent ${hex}`}
+                        className={`pro-swatch ${brandAccent === hex ? 'pro-swatch-active' : ''}`}
+                        style={{ background: hex }}
+                        onClick={() => setBrandAccent(hex)}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      aria-label="Custom accent color"
+                      className="pro-color-picker"
+                      value={brandAccent}
+                      onChange={(e) => setBrandAccent(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {proError && (
+                  <p style={{ margin: 0, color: '#fda4af', fontSize: '0.84rem', fontWeight: 600 }}>{proError}</p>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="submit" className="btn btn-primary btn-md" disabled={proSaving} style={{ flex: '1 1 140px' }}>
+                    {proSaving ? 'Saving…' : 'Save Branding'}
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-md" onClick={copyCleanObsUrl} style={{ flex: '1 1 140px' }}>
+                    {copiedObs ? '✓ Copied OBS URL' : 'Copy Clean OBS URL'}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleRemovePro}
+                  style={{ justifySelf: 'start', color: '#fda4af' }}
+                >
+                  Remove Key
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleUnlockPro} style={{ display: 'grid', gap: 12 }}>
+                <p className="card-desc" style={{ margin: 0 }}>
+                  Paste your Creator Pro key to remove the OutbidFC watermark in OBS Mode and unlock custom channel branding.
+                </p>
+                <input
+                  className="input"
+                  placeholder="OFC-XXXX-XXXX-XXXX"
+                  value={proInput}
+                  onChange={(e) => setProInput(e.target.value)}
+                  autoComplete="off"
+                />
+                {proError && (
+                  <p style={{ margin: 0, color: '#fda4af', fontSize: '0.84rem', fontWeight: 600 }}>{proError}</p>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="submit" className="btn btn-primary btn-md" disabled={proSaving} style={{ flex: '1 1 130px' }}>
+                    {proSaving ? 'Verifying…' : 'Unlock'}
+                  </button>
+                  <a href="/pro" className="btn btn-secondary btn-md" style={{ flex: '1 1 160px' }}>
+                    Upgrade — $9/mo
+                  </a>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* OBS Watermark (removed cleanly when Creator Pro is active) */}
+      {proActive ? (
+        brandName.trim() ? (
+          <div className="obs-watermark">{brandName.trim()}</div>
+        ) : null
+      ) : (
+        <div className="obs-watermark">
+          {brandName.trim() ? `${brandName.trim()} · OutbidFC` : 'OutbidFC'}
+        </div>
+      )}
     </div>
   );
 };

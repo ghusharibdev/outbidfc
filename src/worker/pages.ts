@@ -730,25 +730,58 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
     ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
   <script>
     (function () {
-      if (!window.Paddle) return;
-      ${opts.paddleEnv === 'sandbox' ? "window.Paddle.Environment.set('sandbox');" : ''}
-      window.Paddle.Initialize({
-        token: ${JSON.stringify(opts.paddleClientToken!.trim())},
-        checkout: {
-          settings: {
-            displayMode: 'overlay',
-            theme: 'dark',
-            successUrl: ${JSON.stringify(`${origin}/pro/success`)}
-          }
+      var statusEl = document.getElementById('paddle-checkout-status');
+      function showStatus(msg) {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.hidden = false;
+      }
+      var initialized = false;
+      if (window.Paddle) {
+        try {
+          ${opts.paddleEnv === 'sandbox' ? "window.Paddle.Environment.set('sandbox');" : ''}
+          window.Paddle.Initialize({
+            token: ${JSON.stringify(opts.paddleClientToken!.trim())},
+            eventCallback: function (ev) {
+              if (!ev) return;
+              if (ev.name === 'checkout.completed') {
+                var txnId = ev.data && ev.data.transaction_id ? String(ev.data.transaction_id) : '';
+                window.location.href = txnId
+                  ? '/pro/success?txn=' + encodeURIComponent(txnId)
+                  : '/pro/success';
+              } else if (ev.name === 'checkout.error' || ev.name === 'checkout.failed') {
+                showStatus('Checkout is currently awaiting domain verification or encountered an error. Please try again shortly or email ${escapeHtml(email)} for immediate setup.');
+              }
+            },
+            checkout: {
+              settings: {
+                displayMode: 'overlay',
+                theme: 'dark',
+                successUrl: ${JSON.stringify(`${origin}/pro/success`)}
+              }
+            }
+          });
+          initialized = true;
+        } catch (err) {
+          showStatus('Checkout could not initialize right now. Please refresh or email ${escapeHtml(email)}.');
         }
-      });
+      }
       document.querySelectorAll('[data-paddle-price]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var priceId = btn.getAttribute('data-paddle-price');
           if (!priceId) return;
-          window.Paddle.Checkout.open({
-            items: [{ priceId: priceId, quantity: 1 }]
-          });
+          if (!initialized || !window.Paddle || !window.Paddle.Checkout) {
+            showStatus('Secure checkout is temporarily unavailable. Please try again shortly or email ${escapeHtml(email)} for immediate setup.');
+            return;
+          }
+          if (statusEl) statusEl.hidden = true;
+          try {
+            window.Paddle.Checkout.open({
+              items: [{ priceId: priceId, quantity: 1 }]
+            });
+          } catch (err) {
+            showStatus('Checkout is currently awaiting domain verification or encountered an error. Please try again shortly or email ${escapeHtml(email)} for immediate setup.');
+          }
         });
       });
     })();
@@ -827,6 +860,10 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       <p class="pricing-trust-strip">
         Global checkout processed securely by <strong>Paddle</strong> (Merchant of Record — Cards, Apple Pay, Google Pay &amp; PayPal).
       </p>
+      <p class="pricing-trust-strip" style="margin-top:8px;">
+        Already upgraded? <a href="/pro/success" style="color:#7dd3fc;text-decoration:underline;text-underline-offset:3px;">Activate or recover your Creator Pro key</a>
+      </p>
+      <div id="paddle-checkout-status" class="checkout-status" role="status" aria-live="polite" hidden></div>
 
       <div class="surface-card legal-box">
         <h3>Payment, Policies &amp; Fan-Project Notice</h3>
@@ -853,24 +890,191 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
 }
 
 export function renderProSuccessPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
+  const email = (supportEmail || 'support@outbidfc.app').trim();
   const content = `
   <main id="main-content" tabindex="-1" class="section">
-    <div class="container narrow" style="text-align:center; padding: 60px 20px;">
-      <span class="pill pill-emerald" style="margin-bottom: 14px;">Payment Confirmed</span>
-      <h1 class="page-h1">Welcome to OutbidFC Creator Pro!</h1>
+    <div class="container narrow" style="text-align:center; padding: 48px 20px;">
+      <span class="pill pill-emerald" style="margin-bottom: 14px;">Creator Pro Activation</span>
+      <h1 class="page-h1">Activate Your Creator Pro Key</h1>
       <p class="hero-subtitle mx-auto">
-        Your order was processed securely by Paddle. Check your email for your receipt and invoice. Need custom OBS branding setup right away? Email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a>.
+        Thank you for supporting OutbidFC. Your Paddle receipt is on its way by email. Claim or activate your key below to unlock watermark-free OBS overlays and custom channel branding in every live room.
       </p>
-      <div class="cta-row" style="justify-content:center;">
-        <a href="/fc-mobile" class="btn btn-primary btn-lg">Launch FC Mobile Room</a>
+
+      <div class="surface-card pro-claim-card">
+        <div id="pro-claim-status" class="checkout-status" role="status" aria-live="polite" hidden></div>
+
+        <div id="pro-key-result" hidden>
+          <div class="field-label" style="margin-bottom:6px;">Your Creator Pro Key</div>
+          <div class="pro-key-box">
+            <span id="pro-key-value" class="tabular"></span>
+            <button type="button" id="pro-copy-btn" class="btn btn-secondary btn-sm">Copy Key</button>
+          </div>
+          <p class="pricing-micro" id="pro-key-meta" style="margin-top:10px;"></p>
+          <p class="pricing-micro" style="margin-top:6px;">Saved in this browser. Inside any live room, click <strong>Brand</strong> to set your channel name, accent color, and copy your clean OBS URL.</p>
+        </div>
+
+        <form id="pro-activate-form" class="pro-activate-form" novalidate>
+          <label for="pro-activate-input" class="field-label" style="display:block;text-align:left;margin-bottom:6px;">
+            Enter Paddle Transaction ID (txn_...) or License Key (OFC-...)
+          </label>
+          <div class="pro-activate-row">
+            <input
+              id="pro-activate-input"
+              class="input"
+              type="text"
+              placeholder="OFC-XXXX-XXXX-XXXX or txn_01..."
+              autocomplete="off"
+            />
+            <button type="submit" id="pro-activate-btn" class="btn btn-primary btn-md">Activate</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="cta-row" style="justify-content:center; margin-top: 24px;">
+        <a href="/fc-mobile" class="btn btn-primary btn-lg">Launch Watermark-Free FC Mobile Room</a>
         <a href="/fc-27" class="btn btn-secondary btn-lg">Launch EA FC 27 Room</a>
       </div>
+      <p class="pricing-micro" style="margin-top:18px;">
+        Need help claiming your order or setting up custom branding? Email <a href="mailto:${escapeHtml(email)}" style="color:#7dd3fc;text-decoration:underline;">${escapeHtml(email)}</a>.
+      </p>
     </div>
-  </main>`;
+  </main>
+  <script>
+    (function () {
+      var STORAGE_KEY = 'outbidfc_pro_key';
+      var statusEl = document.getElementById('pro-claim-status');
+      var resultEl = document.getElementById('pro-key-result');
+      var keyEl = document.getElementById('pro-key-value');
+      var metaEl = document.getElementById('pro-key-meta');
+      var copyBtn = document.getElementById('pro-copy-btn');
+      var form = document.getElementById('pro-activate-form');
+      var input = document.getElementById('pro-activate-input');
+      var submitBtn = document.getElementById('pro-activate-btn');
+
+      function setStatus(msg, tone) {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.className = 'checkout-status' + (tone === 'ok' ? ' checkout-status-ok' : '');
+        statusEl.hidden = !msg;
+      }
+
+      function saveKey(key) {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, key);
+        } catch (e) {}
+      }
+
+      function readKey() {
+        try {
+          return window.localStorage.getItem(STORAGE_KEY) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function showKey(key, plan, active) {
+        if (!resultEl || !keyEl || !metaEl) return;
+        keyEl.textContent = key;
+        metaEl.textContent = active
+          ? (plan === 'setup' ? 'Custom Event Setup — Active' : 'Creator Pro — Active')
+          : 'License status is inactive. Check your Paddle subscription or contact support.';
+        resultEl.hidden = false;
+        if (active) saveKey(key);
+      }
+
+      if (copyBtn && keyEl) {
+        copyBtn.addEventListener('click', function () {
+          var val = keyEl.textContent || '';
+          if (!val) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).catch(function () {});
+          }
+          copyBtn.textContent = 'Copied';
+          setTimeout(function () { copyBtn.textContent = 'Copy Key'; }, 1600);
+        });
+      }
+
+      function pollClaim(txn, triesLeft) {
+        setStatus('Confirming your Paddle payment and issuing your key…', 'info');
+        fetch('/api/pro/claim?txn=' + encodeURIComponent(txn))
+          .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+          .then(function (res) {
+            if (res.data && res.data.found && res.data.licenseKey) {
+              setStatus('Creator Pro unlocked! Your key is ready and saved in this browser.', 'ok');
+              showKey(res.data.licenseKey, res.data.plan || 'pro', Boolean(res.data.active));
+              return;
+            }
+            if (res.status === 400) {
+              setStatus(res.data && res.data.error ? res.data.error : 'Invalid transaction ID.', 'info');
+              return;
+            }
+            if (triesLeft > 1) {
+              setTimeout(function () { pollClaim(txn, triesLeft - 1); }, 1500);
+            } else {
+              setStatus('Your payment is still syncing. Paste your transaction ID below in a moment, or email ${escapeHtml(email)}.', 'info');
+            }
+          })
+          .catch(function () {
+            if (triesLeft > 1) {
+              setTimeout(function () { pollClaim(txn, triesLeft - 1); }, 1500);
+            } else {
+              setStatus('Could not reach activation server right now. Please try again shortly.', 'info');
+            }
+          });
+      }
+
+      function verifyKey(key) {
+        setStatus('Verifying your Creator Pro key…', 'info');
+        fetch('/api/pro/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && data.active) {
+              setStatus('Creator Pro key verified and saved in this browser.', 'ok');
+              showKey(key.toUpperCase(), data.plan || 'pro', true);
+            } else {
+              setStatus('That key was not found or is no longer active.', 'info');
+            }
+          })
+          .catch(function () {
+            setStatus('Could not verify key right now. Please try again.', 'info');
+          });
+      }
+
+      if (form && input && submitBtn) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var val = (input.value || '').trim();
+          if (!val) {
+            setStatus('Enter your Paddle Transaction ID (txn_...) or Creator Pro key (OFC-...).', 'info');
+            return;
+          }
+          if (/^txn_/i.test(val)) {
+            pollClaim(val, 6);
+          } else {
+            verifyKey(val.toUpperCase());
+          }
+        });
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var txnParam = (params.get('txn') || '').trim();
+      var existingKey = readKey();
+      if (txnParam) {
+        if (input) input.value = txnParam;
+        pollClaim(txnParam, 10);
+      } else if (existingKey) {
+        verifyKey(existingKey);
+      }
+    })();
+  </script>`;
 
   return renderPageShell({
-    title: 'Order Confirmed | OutbidFC Creator Pro',
-    description: 'Thank you for upgrading to OutbidFC Creator Pro.',
+    title: 'Activate Creator Pro | OutbidFC',
+    description: 'Activate or recover your OutbidFC Creator Pro key for watermark-free OBS overlays and custom channel branding.',
     canonicalUrl: `${origin}/pro/success`,
     origin,
     noIndex: true,

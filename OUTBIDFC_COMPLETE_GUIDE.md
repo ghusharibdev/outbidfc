@@ -1,7 +1,7 @@
 # OutbidFC — Complete Project & Session Master Documentation
 
 > **Document Generated:** 2027-01-01 (PKT)  
-> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `c7c2b7f`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
+> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `ab21dc9`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
 > **Living Document Rule:** Read this file before starting any change in this repository. Whenever code, config, infrastructure, SEO, payments, or pending items change, update the affected lines with an inline **`[CHANGED: YYYY-MM-DD]`** marker and append a bullet to **`## 10. Living Change Log`** (see `AGENTS.md`).  
 > **Security Note:** This public repository copy intentionally omits private API keys, webhook secrets, OAuth tokens, personal emails, account/zone IDs, local user paths, and personal KYC/banking details.
 
@@ -21,7 +21,7 @@
 | **Remotion Promo Workspace** | `<promo-studio-dir>` (`outbidfc-promos`) `[CHANGED: 2027-01-01]` |
 | **Cloudflare Account / Zone IDs** | Configured in Cloudflare Dashboard & GitHub Secrets (omitted from public repo) `[CHANGED: 2027-01-01]` |
 | **Nameservers** | `rocky.ns.cloudflare.com`, `meera.ns.cloudflare.com` |
-| **Core Stack** | Cloudflare Workers · SQLite Durable Objects (`AuctionRoom`) · Hono SSR · React 19 · Vite 6 · Tailwind CSS v4 · TypeScript · Vitest (19/19 tests) · GitHub Actions CI/CD · Paddle Billing v2 · Remotion 4 + FFmpeg |
+| **Core Stack** | Cloudflare Workers · SQLite Durable Objects (`AuctionRoom`, `LicenseStore`) · Hono SSR · React 19 · Vite 6 · Tailwind CSS v4 · TypeScript · Vitest · GitHub Actions CI/CD · Paddle Billing v2 · Remotion 4 + FFmpeg | `[CHANGED: 2027-01-01]`
 
 ---
 
@@ -93,7 +93,10 @@ Pulled via `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) from EA's pub
 - `POST /api/rooms` — Create Durable Object room (with collision retry)
 - `GET /api/rooms/:code/state` — Room snapshot JSON (`no-store`)
 - `GET /api/rooms/:code/ws` — Real-time WebSocket upgrade
-- `POST /api/webhooks/paddle` — Signed Paddle Billing v2 webhook receiver (`256 KB` cap + HMAC verification via `src/worker/paddle-webhook.ts`)
+- `POST /api/webhooks/paddle` — Signed Paddle Billing v2 webhook receiver (`256 KB` cap + HMAC verification via `src/worker/paddle-webhook.ts`, persisted idempotently in SQLite Durable Object `LicenseStore`) `[CHANGED: 2027-01-01]`
+- `GET /api/pro/claim` — Claim Creator Pro license key (`OFC-XXXX-XXXX-XXXX`) by Paddle `txn_...` ID `[CHANGED: 2027-01-01]`
+- `POST /api/pro/verify` — Verify active license key and load saved channel name/accent color `[CHANGED: 2027-01-01]`
+- `POST /api/pro/preferences` — Save custom OBS channel name and accent color for an active license key `[CHANGED: 2027-01-01]`
 
 ### D. Repository File Trees
 
@@ -141,6 +144,7 @@ src/
   shared/
     config.ts                 # Chaos defaults, presets, CSV/JSON parser
     formations.ts             # Formations, reserve/max-bid math, deal labels
+    license.ts                # Shared Creator Pro key helpers & Paddle event parser [CHANGED: 2027-01-01]
     types.ts                  # Shared TypeScript interfaces
   worker/
     auction-room.ts           # SQLite Durable Object game engine
@@ -148,6 +152,7 @@ src/
     hero-assets.ts            # Inline RGBA WebP URIs for instant hero card paint [CHANGED: 2027-01-01]
     index.ts                  # Hono router, 301 redirects, Alt-Svc clear, Cache-Control, APIs
     inline-styles.ts          # Auto-generated full CSS bundle for zero unstyled HTML loads
+    license-store.ts          # SQLite Durable Object storing Paddle-issued Creator Pro licenses & branding [CHANGED: 2027-01-01]
     paddle-webhook.ts         # Paddle Billing v2 HMAC signature verifier
     pages.ts                  # All SSR HTML page templates
     seo-layout.ts             # HTML shell, meta/OG/JSON-LD, inline CSS, non-blocking fonts, skip-link
@@ -238,12 +243,10 @@ Diagnosed intermittent mobile `"connection error"` drops caused by Cloudflare ad
   - `PADDLE_PRO_PRICE_ID`: `pri_01mb67hzw0fmwf3p0fc5nswrz8` (`$9 / month`)
   - `PADDLE_SETUP_PRICE_ID`: `pri_01mb67kc66xrz33r4hz7qp71m3` (`$49 one-time`)
   - `SUPPORT_EMAIL`: `support@outbidfc.app`
-- **Webhook Endpoint:** `POST /api/webhooks/paddle` with `Paddle-Signature` HMAC verification (`src/worker/paddle-webhook.ts`).
+- **Webhook Endpoint:** `POST /api/webhooks/paddle` with `Paddle-Signature` HMAC verification (`src/worker/paddle-webhook.ts`), idempotently issuing/updating `OFC-XXXX-XXXX-XXXX` keys inside `LicenseStore` SQLite Durable Object (`src/worker/license-store.ts`). `[CHANGED: 2027-01-01]`
+- **Creator Pro Activation & Live Room Unlock:** `/pro` handles `checkout.completed` redirects to `/pro/success?txn=...` plus inline checkout error feedback; `/pro/success` polls `/api/pro/claim` and supports manual `txn_...` / `OFC-...` activation; `/room/:code` includes a **Brand** modal to unlock watermark-free OBS Mode, save custom channel name + accent color, and copy `?obs=1&pro=<key>` URLs. `[CHANGED: 2027-01-01]`
 - **Compliance Pages:** `/pro`, `/pro/success`, `/terms`, `/privacy`, `/refund` with full Paddle Merchant of Record disclosure.
-- **Pakistan Payout Research (Non-Payoneer):** `[CHANGED: 2027-01-01]`
-  - Paddle's only non-Payoneer payout method for Pakistan is **Wire Transfer (USD)** (`PKR` is not listed as a payout currency).
-  - Avoid EMI wallets for direct international SWIFT wires (incoming direct wires tend to bounce).
-  - A **USD Wire Transfer to a Pakistani savings/current bank account whose title matches exact CNIC legal name** works (converted to PKR by the receiving bank, subject to standard bank remittance/KYC verification).
+- **Payout Status:** USD Wire Transfer payout method submitted in Paddle Dashboard (pending Paddle verification/KYC). `[CHANGED: 2027-01-01]`
 
 ---
 
@@ -272,7 +275,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `fix(hero)`: refine desktop card-spread resting/hover bounds so hovered cards clear headline & viewport edge strictly `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `feat(payments)`: add SQLite `LicenseStore` DO, Paddle event lifecycle handling, `/pro/success` key claiming, and live OBS branding unlock `[CHANGED: 2027-01-01]` |
+| `ab21dc9` | 2027-01-01 | `fix(hero)`: refine desktop card-spread resting/hover bounds so hovered cards clear headline & viewport edge strictly `[CHANGED: 2027-01-01]` |
 | `c7c2b7f` | 2027-01-01 | `fix(hero)`: tighten card-spread bounds to prevent overlap and `320px` overflow `[CHANGED: 2027-01-01]` |
 | `5ed7726` | 2027-01-01 | `feat(hero)`: inline hero card WebP assets for unified instant paint and add card-spread hover animation `[CHANGED: 2027-01-01]` |
 | `eb04705` | 2027-01-01 | `seo`: target `FC auction` and `Outbid FC` keywords, expand `WebSite.alternateName`, focus sitemap on 10 core pages `[CHANGED: 2027-01-01]` |
@@ -304,8 +308,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | Area | Status | What's Left / Limitation |
 |---|---|---|
-| **Paddle Live Checkout & Payouts** | Deferred by owner | 1) Complete Paddle KYC verification. 2) Add USD Wire Transfer payout bank account whose title matches exact CNIC legal name. 3) Get `https://outbidfc.app` approved under Paddle Website Approval (until then, live checkout buttons return `HTTP 403`). 4) Register webhook URL `https://outbidfc.app/api/webhooks/paddle` in Paddle and set secret via `npx wrangler secret put PADDLE_WEBHOOK_SECRET`. `[CHANGED: 2027-01-01]` |
-| **Creator Pro Entitlement Backend** | Not built yet | `POST /api/webhooks/paddle` verifies and logs webhook events, but there is **no** KV/D1 license-key or account entitlement system yet to automatically unlock OBS watermark removal or cloud-saved presets inside `/room/:code`. |
+| **Paddle Live Checkout & Payouts** | In progress (awaiting owner KYC & secret) | 1) Complete Paddle Account Setup & Business Verification (KYC) so `outbidfc.app` domain review starts. 2) Copy the Paddle webhook `Secret key` into Cloudflare Workers as `PADDLE_WEBHOOK_SECRET`. 3) Wait for USD Wire Transfer payout method approval. `[CHANGED: 2027-01-01]` |
+| **Creator Pro Entitlement Backend** | Built & live `[CHANGED: 2027-01-01]` | `LicenseStore` SQLite Durable Object now handles webhook key issuance, subscription lifecycle status updates, `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, and watermark-free OBS branding inside `/room/:code`. `[CHANGED: 2027-01-01]` |
 | **Cloudflare ECH Toggle** | Platform limitation (Free plan) | `HTTP/3 (QUIC)` is **OFF** (`alpn=h2` only), which fixes the major mobile drop cause. Cloudflare Free plan hides the `Encrypted Client Hello (ECH)` toggle, so `ech=` still appears in DNS Type 65. Only upgrade/ACM/API override could toggle ECH if a specific ISP still resets ECH TLS handshakes. |
 | **GSC Individual "Request Indexing"** | Hit CAPTCHA | We never bypass CAPTCHAs. Domain property + `sitemap.xml` (13 pages) are already verified & accepted; optionally click "Request Indexing" manually in Google Search Console for top URLs (`/`, `/fc-mobile`, `/fc-27`, `/pro`). |
 | **Automated Weekly EA Card Refresh** | Partially wired | Dead `FC-Mobile-Team-Selector` GitHub feed was disabled in `scripts/sources.json`. `weekly-data-sync.yml` runs `npm run sync:pools` (schema validation/open feeds). `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) currently runs manually — can be wired into the Thursday cron later if desired. |
@@ -366,6 +370,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Wired end-to-end Paddle Billing v2 entitlement backend (`LicenseStore` SQLite Durable Object v2 migration), idempotent webhook lifecycle handling (`transaction.completed` + subscription events), `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, inline `/pro` checkout error feedback, interactive `/pro/success` key claim/activation page, and live **Brand** modal in `/room/:code` that removes the OBS watermark and applies custom channel name/accent color.
 - **[CHANGED: 2027-01-01]** Refined desktop hero card-spread geometry (`margin: -96px`, resting `±9° / 0.81`, group hover `±20px / ±13° / 0.87`, direct pull-out `±22px / ±7° / 0.93`) so hovered cards keep a crisp dramatic hand-fan spread while strictly clearing both the `"Stage"` headline and the right viewport edge.
 - **[CHANGED: 2027-01-01]** Inlined the 3 homepage hero card images (Yamal, Mbappé, Salah + flags/crests) as compact RGBA WebP data URIs (`scripts/build-hero-assets.py` → `src/worker/hero-assets.ts`) so all hero cards paint 100% unified on frame 0 with zero external pop-in; added realistic wrist-pivot card-spread hover & individual pull-out animations (plus keyboard focus support) in `styles.css`.
 - **[CHANGED: 2027-01-01]** Live Google SERP audit confirmed `#1` for `fc mobile auction` (`/fc-mobile`) and `#1` for `ea fc 27 auction` (`/fc-27`). Optimized homepage `<title>`, `<meta name="description">`, hero subtitle, and `WebSite.alternateName` to target `FC auction` and `Outbid FC`; focused `sitemap.xml` on 10 core SEO URLs (removed `/terms`, `/privacy`, `/refund` from sitemap while keeping them `200 OK` and footer-linked).

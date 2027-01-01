@@ -17,10 +17,12 @@ import {
   renderTermsPage,
 } from './pages';
 import { verifyPaddleSignature } from './paddle-webhook';
+import { LICENSE_KEY_REGEX, normalizeLicenseKey, parsePaddleEvent } from '../shared/license';
 import { parseCustomPlayers } from '../shared/config';
 import type { ClientCreateRoomPayload, GameMode, PlayerCard } from '../shared/types';
 
 export { AuctionRoom } from './auction-room';
+export { LicenseStore } from './license-store';
 
 const ROOM_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -165,17 +167,91 @@ app.post('/api/webhooks/paddle', async (c) => {
   }
   try {
     const payload = JSON.parse(rawBody) as { event_type?: string; event_id?: string; data?: { id?: string } };
+    const parsed = parsePaddleEvent(
+      payload,
+      c.env.PADDLE_PRO_PRICE_ID ?? '',
+      c.env.PADDLE_SETUP_PRICE_ID ?? '',
+    );
+    if (!parsed) {
+      return c.json({ error: 'Unrecognized event payload' }, 400);
+    }
+    const store = c.env.LICENSES.getByName('global');
+    const result = await store.applyWebhookEvent(parsed);
     console.log(
       JSON.stringify({
         event: 'paddle_webhook_verified',
-        eventType: payload.event_type ?? 'unknown',
-        eventId: payload.event_id ?? null,
+        eventType: parsed.eventType,
+        eventId: parsed.eventId,
         resourceId: payload.data?.id ?? null,
+        duplicate: result.duplicate,
+        status: result.status,
       }),
     );
-    return c.json({ received: true, eventType: payload.event_type ?? 'unknown' });
+    return c.json({
+      received: true,
+      eventType: parsed.eventType,
+      duplicate: result.duplicate,
+      status: result.status,
+    });
   } catch {
     return c.json({ error: 'Malformed JSON body' }, 400);
+  }
+});
+
+// Creator Pro License Claim, Verification & Branding Preferences
+const TXN_ID_REGEX = /^txn_[a-z0-9]{10,48}$/i;
+
+app.get('/api/pro/claim', async (c) => {
+  const txn = (c.req.query('txn') ?? '').trim();
+  if (!TXN_ID_REGEX.test(txn)) {
+    return c.json({ found: false, error: 'Invalid transaction ID format' }, 400);
+  }
+  const store = c.env.LICENSES.getByName('global');
+  const result = await store.claimByTransaction(txn);
+  if (!result.found) {
+    return c.json({ found: false, pending: true }, 202);
+  }
+  return c.json(result, 200);
+});
+
+app.post('/api/pro/verify', async (c) => {
+  try {
+    const body = (await c.req.json()) as { key?: unknown };
+    const key = normalizeLicenseKey(body.key);
+    if (!LICENSE_KEY_REGEX.test(key)) {
+      return c.json({ active: false, error: 'Invalid license key format' }, 400);
+    }
+    const store = c.env.LICENSES.getByName('global');
+    const result = await store.verifyKey(key);
+    return c.json(result, 200);
+  } catch {
+    return c.json({ active: false, error: 'Invalid request body' }, 400);
+  }
+});
+
+app.post('/api/pro/preferences', async (c) => {
+  try {
+    const body = (await c.req.json()) as {
+      key?: unknown;
+      channelName?: unknown;
+      accentColor?: unknown;
+    };
+    const key = normalizeLicenseKey(body.key);
+    if (!LICENSE_KEY_REGEX.test(key)) {
+      return c.json({ ok: false, error: 'Invalid license key format' }, 400);
+    }
+    const store = c.env.LICENSES.getByName('global');
+    const result = await store.updatePreferences(
+      key,
+      typeof body.channelName === 'string' ? body.channelName : '',
+      typeof body.accentColor === 'string' ? body.accentColor : '',
+    );
+    if (!result.ok) {
+      return c.json(result, 403);
+    }
+    return c.json(result, 200);
+  } catch {
+    return c.json({ ok: false, error: 'Invalid request body' }, 400);
   }
 });
 

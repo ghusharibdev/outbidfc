@@ -1844,3 +1844,101 @@ textarea,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Creator Pro checkout status, claim card & live room branding controls */
+.checkout-status {
+  max-width: 720px;
+  margin: 16px auto 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.checkout-status-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #6ee7b7;
+}
+
+.pro-claim-card {
+  max-width: 560px;
+  margin: 24px auto 0;
+  text-align: center;
+}
+
+.pro-claim-card .checkout-status {
+  margin: 0 0 18px;
+}
+
+.pro-key-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #0b111c;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #6ee7b7;
+}
+
+.pro-activate-form {
+  margin-top: 20px;
+}
+
+.pro-activate-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pro-activate-row .input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.pro-swatch-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pro-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.pro-swatch:hover {
+  transform: scale(1.08);
+}
+
+.pro-swatch-active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.pro-color-picker {
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
