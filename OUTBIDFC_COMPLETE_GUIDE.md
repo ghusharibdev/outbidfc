@@ -280,7 +280,7 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `security,seo`: harden Pro key sessions (`HttpOnly`, 3-device limit, revocable `?obsToken=`, CSP/HSTS, rate limits, WS guards, authoritative Gumroad webhook), disable Cloudflare ECH via API, and tighten SEO `<title>` + `Organization.sameAs` `[CHANGED: 2027-01-01]` |
+| `39eee8a` | 2027-01-01 | `security,seo`: harden Pro key sessions (`HttpOnly`, 3-device limit, revocable `?obsToken=`, CSP/HSTS, rate limits, WS guards, authoritative Gumroad webhook), disable Cloudflare ECH via API, and tighten SEO `<title>` + `Organization.sameAs` `[CHANGED: 2027-01-01]` |
 | `0a6cff1` | 2027-01-01 | `docs`: mark Gumroad payouts connected and live checkout products published `[CHANGED: 2027-01-01]` |
 | `89e70e6` | 2027-01-01 | `feat(payments)`: switch live checkout & Merchant of Record disclosures to Gumroad (`outbidfc.gumroad.com`), add Ping webhook & live License API v2 verification `[CHANGED: 2027-01-01]` |
 | `d1186d0` | 2027-01-01 | `feat(payments)`: add SQLite `LicenseStore` DO, Paddle event lifecycle handling, `/pro/success` key claiming, and live OBS branding unlock `[CHANGED: 2027-01-01]` |
