@@ -17,7 +17,16 @@ import {
   renderTermsPage,
 } from './pages';
 import { verifyPaddleSignature } from './paddle-webhook';
-import { LICENSE_KEY_REGEX, normalizeLicenseKey, parsePaddleEvent } from '../shared/license';
+import {
+  GUMROAD_KEY_REGEX,
+  evaluateGumroadPurchase,
+  isValidLicenseKey,
+  normalizeLicenseKey,
+  parseGumroadPing,
+  parsePaddleEvent,
+  type GumroadPurchaseEval,
+  type LicenseStatus,
+} from '../shared/license';
 import { parseCustomPlayers } from '../shared/config';
 import type { ClientCreateRoomPayload, GameMode, PlayerCard } from '../shared/types';
 
@@ -115,6 +124,8 @@ app.get('/pro', (c) => {
   return c.html(
     renderProPage(origin, {
       checkoutUrl: c.env.PRO_CHECKOUT_URL ?? '',
+      gumroadProUrl: c.env.GUMROAD_PRO_URL ?? '',
+      gumroadSetupUrl: c.env.GUMROAD_SETUP_URL ?? '',
       paddleEnv: c.env.PADDLE_ENV ?? 'production',
       paddleClientToken: c.env.PADDLE_CLIENT_TOKEN ?? '',
       paddleProPriceId: c.env.PADDLE_PRO_PRICE_ID ?? '',
@@ -198,6 +209,105 @@ app.post('/api/webhooks/paddle', async (c) => {
   }
 });
 
+// Gumroad License Verification Helper (reconciles directly with Gumroad API v2)
+const GUMROAD_VERIFY_URL = 'https://api.gumroad.com/v2/licenses/verify';
+const GUMROAD_CACHE_TTL_MS = 15 * 60 * 1000;
+
+async function verifySingleGumroadProduct(
+  productId: string,
+  licenseKey: string,
+  proProductId: string,
+  setupProductId: string,
+): Promise<GumroadPurchaseEval> {
+  try {
+    const body = new URLSearchParams({
+      product_id: productId,
+      license_key: licenseKey,
+      increment_uses_count: 'false',
+    });
+    const res = await fetch(GUMROAD_VERIFY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const data = await res.json();
+    return evaluateGumroadPurchase(data, proProductId, setupProductId);
+  } catch {
+    return { valid: false, active: false, status: 'canceled' };
+  }
+}
+
+async function verifyWithGumroadApi(
+  licenseKey: string,
+  proProductId: string,
+  setupProductId: string,
+): Promise<GumroadPurchaseEval> {
+  if (proProductId) {
+    const res = await verifySingleGumroadProduct(proProductId, licenseKey, proProductId, setupProductId);
+    if (res.valid) return res;
+  }
+  if (setupProductId) {
+    const res = await verifySingleGumroadProduct(setupProductId, licenseKey, proProductId, setupProductId);
+    if (res.valid) return res;
+  }
+  return { valid: false, active: false, status: 'canceled' };
+}
+
+// Gumroad Ping Webhook Endpoint (reconciles sales & refunds directly against Gumroad API v2)
+app.post('/api/webhooks/gumroad', async (c) => {
+  const expectedSellerId = (c.env.GUMROAD_SELLER_ID ?? '').trim();
+  if (!expectedSellerId) {
+    return c.json({ error: 'Gumroad seller ID not configured' }, 503);
+  }
+  const contentLength = Number(c.req.header('content-length') ?? '0');
+  if (contentLength > MAX_WEBHOOK_BYTES) {
+    return c.json({ error: 'Payload too large' }, 413);
+  }
+  const rawBody = await c.req.text();
+  if (rawBody.length > MAX_WEBHOOK_BYTES) {
+    return c.json({ error: 'Payload too large' }, 413);
+  }
+  const params = new URLSearchParams(rawBody);
+  const proProductId = (c.env.GUMROAD_PRO_PRODUCT_ID ?? '').trim();
+  const setupProductId = (c.env.GUMROAD_SETUP_PRODUCT_ID ?? '').trim();
+  const parsed = parseGumroadPing(params, proProductId, setupProductId);
+
+  if (!parsed.sellerId || parsed.sellerId !== expectedSellerId) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  let status: string = 'acknowledged';
+  if (parsed.licenseKey && isValidLicenseKey(parsed.licenseKey)) {
+    const verified = await verifyWithGumroadApi(parsed.licenseKey, proProductId, setupProductId);
+    let nextStatus: LicenseStatus = verified.valid ? verified.status : 'canceled';
+    if (parsed.revoked) nextStatus = 'canceled';
+    else if (parsed.pastDue && nextStatus === 'active') nextStatus = 'past_due';
+
+    if (verified.valid || parsed.revoked || parsed.pastDue) {
+      const store = c.env.LICENSES.getByName('global');
+      await store.upsertVerifiedLicense({
+        licenseKey: parsed.licenseKey,
+        plan: verified.plan ?? parsed.plan,
+        status: nextStatus,
+        transactionId: verified.saleId ?? parsed.saleId,
+        subscriptionId: verified.subscriptionId ?? parsed.subscriptionId,
+      });
+      status = nextStatus;
+    } else {
+      status = 'unverified';
+    }
+  }
+
+  console.log(
+    JSON.stringify({
+      event: 'gumroad_ping_processed',
+      resource: parsed.resourceName || 'ping',
+      status,
+    }),
+  );
+  return c.json({ received: true, resource: parsed.resourceName || 'ping', status }, 200);
+});
+
 // Creator Pro License Claim, Verification & Branding Preferences
 const TXN_ID_REGEX = /^txn_[a-z0-9]{10,48}$/i;
 
@@ -218,12 +328,51 @@ app.post('/api/pro/verify', async (c) => {
   try {
     const body = (await c.req.json()) as { key?: unknown };
     const key = normalizeLicenseKey(body.key);
-    if (!LICENSE_KEY_REGEX.test(key)) {
+    if (!isValidLicenseKey(key)) {
       return c.json({ active: false, error: 'Invalid license key format' }, 400);
     }
     const store = c.env.LICENSES.getByName('global');
-    const result = await store.verifyKey(key);
-    return c.json(result, 200);
+    const cached = await store.verifyKey(key);
+
+    if (GUMROAD_KEY_REGEX.test(key)) {
+      const isStale = !cached.updatedAt || Date.now() - cached.updatedAt > GUMROAD_CACHE_TTL_MS;
+      if (isStale) {
+        const proProductId = (c.env.GUMROAD_PRO_PRODUCT_ID ?? '').trim();
+        const setupProductId = (c.env.GUMROAD_SETUP_PRODUCT_ID ?? '').trim();
+        const verified = await verifyWithGumroadApi(key, proProductId, setupProductId);
+        if (verified.valid) {
+          const updated = await store.upsertVerifiedLicense({
+            licenseKey: key,
+            plan: verified.plan ?? 'pro',
+            status: verified.status,
+            transactionId: verified.saleId,
+            subscriptionId: verified.subscriptionId,
+          });
+          return c.json(
+            {
+              active: updated.active,
+              plan: updated.plan,
+              status: updated.status,
+              channelName: updated.channelName,
+              accentColor: updated.accentColor,
+            },
+            200,
+          );
+        }
+        return c.json({ active: false }, 200);
+      }
+    }
+
+    return c.json(
+      {
+        active: cached.active,
+        plan: cached.plan,
+        status: cached.status,
+        channelName: cached.channelName,
+        accentColor: cached.accentColor,
+      },
+      200,
+    );
   } catch {
     return c.json({ active: false, error: 'Invalid request body' }, 400);
   }
@@ -237,7 +386,7 @@ app.post('/api/pro/preferences', async (c) => {
       accentColor?: unknown;
     };
     const key = normalizeLicenseKey(body.key);
-    if (!LICENSE_KEY_REGEX.test(key)) {
+    if (!isValidLicenseKey(key)) {
       return c.json({ ok: false, error: 'Invalid license key format' }, 400);
     }
     const store = c.env.LICENSES.getByName('global');

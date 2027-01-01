@@ -12,13 +12,40 @@ export interface ParsedPaddleEvent {
   customerId?: string | null;
 }
 
+export interface GumroadPurchaseEval {
+  valid: boolean;
+  active: boolean;
+  status: LicenseStatus;
+  plan?: LicensePlan;
+  saleId?: string | null;
+  subscriptionId?: string | null;
+  productId?: string | null;
+}
+
+export interface ParsedGumroadPing {
+  sellerId: string;
+  productId: string;
+  saleId: string | null;
+  licenseKey: string;
+  subscriptionId: string | null;
+  resourceName: string;
+  plan: LicensePlan;
+  revoked: boolean;
+  pastDue: boolean;
+}
+
 export const LICENSE_KEY_REGEX = /^OFC-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
+export const GUMROAD_KEY_REGEX = /^[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}-[A-Z0-9]{8}$/;
 export const DEFAULT_ACCENT = '#10b981';
 const KEY_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function normalizeLicenseKey(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw.trim().toUpperCase();
+}
+
+export function isValidLicenseKey(raw: string): boolean {
+  return LICENSE_KEY_REGEX.test(raw) || GUMROAD_KEY_REGEX.test(raw);
 }
 
 export function generateLicenseKey(): string {
@@ -40,6 +67,107 @@ export function sanitizeHexColor(raw: unknown): string {
 export function sanitizeChannelName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32);
+}
+
+export function evaluateGumroadPurchase(
+  payload: unknown,
+  proProductId = '',
+  setupProductId = '',
+): GumroadPurchaseEval {
+  if (!payload || typeof payload !== 'object') {
+    return { valid: false, active: false, status: 'canceled' };
+  }
+  const root = payload as {
+    success?: unknown;
+    purchase?: Record<string, unknown>;
+  };
+  if (root.success !== true || !root.purchase || typeof root.purchase !== 'object') {
+    return { valid: false, active: false, status: 'canceled' };
+  }
+  const p = root.purchase;
+  const refunded = Boolean(p.refunded);
+  const chargebacked = Boolean(p.chargebacked);
+  const disputed = Boolean(p.disputed);
+  const endedAt = typeof p.subscription_ended_at === 'string' && p.subscription_ended_at.trim().length > 0;
+  const failedAt = typeof p.subscription_failed_at === 'string' && p.subscription_failed_at.trim().length > 0;
+  const productId = typeof p.product_id === 'string' && p.product_id.trim() ? p.product_id.trim() : null;
+  const saleId = typeof p.id === 'string' && p.id.trim()
+    ? p.id.trim()
+    : typeof p.sale_id === 'string' && p.sale_id.trim()
+      ? p.sale_id.trim()
+      : null;
+  const subscriptionId =
+    typeof p.subscription_id === 'string' && p.subscription_id.trim()
+      ? p.subscription_id.trim()
+      : null;
+
+  let status: LicenseStatus = 'active';
+  if (refunded || chargebacked || disputed || endedAt) {
+    status = 'canceled';
+  } else if (failedAt) {
+    status = 'past_due';
+  }
+
+  let plan: LicensePlan = 'pro';
+  if (setupProductId && productId === setupProductId) {
+    plan = 'setup';
+  } else if (proProductId && productId === proProductId) {
+    plan = 'pro';
+  }
+
+  return {
+    valid: true,
+    active: status === 'active',
+    status,
+    plan,
+    saleId,
+    subscriptionId,
+    productId,
+  };
+}
+
+export function parseGumroadPing(
+  params: URLSearchParams,
+  proProductId = '',
+  setupProductId = '',
+): ParsedGumroadPing {
+  const sellerId = (params.get('seller_id') ?? '').trim();
+  const productId = (params.get('product_id') ?? '').trim();
+  const saleId = (params.get('sale_id') ?? '').trim() || null;
+  const licenseKey = normalizeLicenseKey(params.get('license_key') ?? '');
+  const subscriptionId = (params.get('subscription_id') ?? '').trim() || null;
+  const resourceName = (params.get('resource_name') ?? '').trim().toLowerCase();
+  const refunded = (params.get('refunded') ?? '').trim().toLowerCase() === 'true';
+  const disputed = (params.get('disputed') ?? '').trim().toLowerCase() === 'true';
+  const endedAt = (params.get('ended_at') ?? params.get('subscription_ended_at') ?? '').trim().length > 0;
+  const cancelled =
+    resourceName === 'refund' ||
+    resourceName === 'dispute' ||
+    resourceName === 'subscription_ended' ||
+    refunded ||
+    disputed ||
+    endedAt;
+  const pastDue =
+    (params.get('subscription_failed_at') ?? '').trim().length > 0;
+
+  let plan: LicensePlan = 'pro';
+  if (setupProductId && productId === setupProductId) {
+    plan = 'setup';
+  } else if (proProductId && productId === proProductId) {
+    plan = 'pro';
+  }
+
+  return {
+    sellerId,
+    productId,
+    saleId,
+    licenseKey,
+    subscriptionId,
+    resourceName,
+    plan,
+    revoked: cancelled,
+    pastDue,
+  };
 }
 
 function mapSubscriptionStatus(raw: unknown): LicenseStatus {

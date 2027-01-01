@@ -703,6 +703,8 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
 
 export interface ProPageOptions {
   checkoutUrl: string;
+  gumroadProUrl?: string;
+  gumroadSetupUrl?: string;
   paddleEnv?: string;
   paddleClientToken?: string;
   paddleProPriceId?: string;
@@ -712,19 +714,31 @@ export interface ProPageOptions {
 
 export function renderProPage(origin: string, opts: ProPageOptions): string {
   const email = (opts.supportEmail || 'support@outbidfc.app').trim();
-  const hasPaddlePro = Boolean(opts.paddleClientToken?.trim() && opts.paddleProPriceId?.trim());
-  const hasPaddleSetup = Boolean(opts.paddleClientToken?.trim() && opts.paddleSetupPriceId?.trim());
+  const gumroadProUrl = (opts.gumroadProUrl ?? '').trim();
+  const gumroadSetupUrl = (opts.gumroadSetupUrl ?? '').trim();
+  const hasGumroadPro = gumroadProUrl.startsWith('https://');
+  const hasGumroadSetup = gumroadSetupUrl.startsWith('https://');
+  const hasPaddlePro = !hasGumroadPro && Boolean(opts.paddleClientToken?.trim() && opts.paddleProPriceId?.trim());
+  const hasPaddleSetup = !hasGumroadSetup && Boolean(opts.paddleClientToken?.trim() && opts.paddleSetupPriceId?.trim());
   const hasCheckout = opts.checkoutUrl.trim().startsWith('http');
 
-  const proCtaHtml = hasPaddlePro
-    ? `<button type="button" class="btn btn-primary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleProPriceId!.trim())}">Upgrade to Creator Pro — $9/mo</button>`
-    : hasCheckout
-      ? `<a href="${escapeHtml(opts.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg btn-block">Upgrade to Creator Pro</a>`
-      : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg btn-block">Request Creator Pro Access</a>`;
+  const proCtaHtml = hasGumroadPro
+    ? `<a href="${escapeHtml(gumroadProUrl)}?wanted=true" class="btn btn-primary btn-lg btn-block" data-gumroad-overlay-checkout="true">Upgrade to Creator Pro — $9/mo</a>`
+    : hasPaddlePro
+      ? `<button type="button" class="btn btn-primary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleProPriceId!.trim())}">Upgrade to Creator Pro — $9/mo</button>`
+      : hasCheckout
+        ? `<a href="${escapeHtml(opts.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-lg btn-block">Upgrade to Creator Pro</a>`
+        : `<a href="mailto:${escapeHtml(email)}?subject=OutbidFC%20Creator%20Pro%20Access" class="btn btn-primary btn-lg btn-block">Request Creator Pro Access</a>`;
 
-  const setupCtaHtml = hasPaddleSetup
-    ? `<button type="button" class="btn btn-secondary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
-    : `<a href="mailto:${escapeHtml(email)}?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-lg btn-block">Book Custom Setup</a>`;
+  const setupCtaHtml = hasGumroadSetup
+    ? `<a href="${escapeHtml(gumroadSetupUrl)}?wanted=true" class="btn btn-secondary btn-lg btn-block" data-gumroad-overlay-checkout="true">Book Custom Setup — $49</a>`
+    : hasPaddleSetup
+      ? `<button type="button" class="btn btn-secondary btn-lg btn-block" data-paddle-price="${escapeHtml(opts.paddleSetupPriceId!.trim())}">Book Custom Setup — $49</button>`
+      : `<a href="mailto:${escapeHtml(email)}?subject=Custom%20OutbidFC%20Tournament%20Setup" class="btn btn-secondary btn-lg btn-block">Book Custom Setup</a>`;
+
+  const gumroadScriptHtml = hasGumroadPro || hasGumroadSetup
+    ? `<script src="https://gumroad.com/js/gumroad.js" defer></script>`
+    : '';
 
   const paddleScriptHtml = hasPaddlePro || hasPaddleSetup
     ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
@@ -858,7 +872,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       </div>
 
       <p class="pricing-trust-strip">
-        Global checkout processed securely by <strong>Paddle</strong> (Merchant of Record — Cards, Apple Pay, Google Pay &amp; PayPal).
+        Global checkout processed securely by <strong>Gumroad</strong> (Merchant of Record — Cards, Apple Pay, Google Pay &amp; PayPal).
       </p>
       <p class="pricing-trust-strip" style="margin-top:8px;">
         Already upgraded? <a href="/pro/success" style="color:#7dd3fc;text-decoration:underline;text-underline-offset:3px;">Activate or recover your Creator Pro key</a>
@@ -868,7 +882,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       <div class="surface-card legal-box">
         <h3>Payment, Policies &amp; Fan-Project Notice</h3>
         <p>
-          Our order process is conducted by our online reseller <strong>Paddle.com</strong>. Paddle.com is the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer billing inquiries, tax compliance, and returns. Need invoice or team billing assistance? Contact <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>.
+          Our checkout is conducted by our authorized online reseller <strong>Gumroad</strong>. Gumroad acts as the Merchant of Record for all Creator Pro and Custom Event Setup orders, handling customer receipts, applicable taxes, and returns. Need invoice or team billing assistance? Contact <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>.
         </p>
         <p style="margin-top:10px;">
           Read our <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a> · <a href="/refund">Refund Policy</a>. OutbidFC sells live multiplayer auction software and broadcast overlay tooling.
@@ -876,7 +890,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       </div>
     </div>
   </main>
-  ${paddleScriptHtml}`;
+  ${gumroadScriptHtml}${paddleScriptHtml}`;
 
   return renderPageShell({
     title: 'Creator Pro & Custom OBS Auction Branding | OutbidFC',
@@ -897,7 +911,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
       <span class="pill pill-emerald" style="margin-bottom: 14px;">Creator Pro Activation</span>
       <h1 class="page-h1">Activate Your Creator Pro Key</h1>
       <p class="hero-subtitle mx-auto">
-        Thank you for supporting OutbidFC. Your Paddle receipt is on its way by email. Claim or activate your key below to unlock watermark-free OBS overlays and custom channel branding in every live room.
+        Thank you for supporting OutbidFC. Your Gumroad license key is included in your receipt email. Paste it below to unlock watermark-free OBS overlays and custom channel branding in every live room.
       </p>
 
       <div class="surface-card pro-claim-card">
@@ -915,14 +929,14 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
 
         <form id="pro-activate-form" class="pro-activate-form" novalidate>
           <label for="pro-activate-input" class="field-label" style="display:block;text-align:left;margin-bottom:6px;">
-            Enter Paddle Transaction ID (txn_...) or License Key (OFC-...)
+            Enter Gumroad License Key (or Creator Pro Key / Transaction ID)
           </label>
           <div class="pro-activate-row">
             <input
               id="pro-activate-input"
               class="input"
               type="text"
-              placeholder="OFC-XXXX-XXXX-XXXX or txn_01..."
+              placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
               autocomplete="off"
             />
             <button type="submit" id="pro-activate-btn" class="btn btn-primary btn-md">Activate</button>
@@ -977,7 +991,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
         keyEl.textContent = key;
         metaEl.textContent = active
           ? (plan === 'setup' ? 'Custom Event Setup — Active' : 'Creator Pro — Active')
-          : 'License status is inactive. Check your Paddle subscription or contact support.';
+          : 'License status is inactive. Check your subscription or contact support.';
         resultEl.hidden = false;
         if (active) saveKey(key);
       }
@@ -1049,7 +1063,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
           e.preventDefault();
           var val = (input.value || '').trim();
           if (!val) {
-            setStatus('Enter your Paddle Transaction ID (txn_...) or Creator Pro key (OFC-...).', 'info');
+            setStatus('Enter your Gumroad license key (or Creator Pro key / txn_...).', 'info');
             return;
           }
           if (/^txn_/i.test(val)) {
@@ -1101,7 +1115,7 @@ export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc
 
         <section class="article-section">
           <h2>2. Orders, Billing &amp; Merchant of Record</h2>
-          <p>Paid plans — <strong>Creator Pro ($9/month)</strong> and <strong>Custom Event Setup ($49 one-time)</strong> — are billed through <strong>Paddle.com</strong>, our authorized Merchant of Record. Paddle handles invoicing, applicable taxes/VAT, payment security, and refund processing. Subscriptions renew monthly unless cancelled prior to the next billing date.</p>
+          <p>Paid plans — <strong>Creator Pro ($9/month)</strong> and <strong>Custom Event Setup ($49 one-time)</strong> — are billed through <strong>Gumroad</strong>, our authorized Merchant of Record. Gumroad handles invoicing, applicable taxes/VAT, payment security, and refund processing. Subscriptions renew monthly unless cancelled prior to the next billing date.</p>
         </section>
 
         <section class="article-section">
@@ -1128,7 +1142,7 @@ export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc
 
   return renderPageShell({
     title: 'Terms of Service | OutbidFC',
-    description: 'Terms of Service for OutbidFC live auction software, Creator Pro subscriptions, and Paddle billing.',
+    description: 'Terms of Service for OutbidFC live auction software, Creator Pro subscriptions, and Gumroad billing.',
     canonicalUrl: `${origin}/terms`,
     origin,
     content,
@@ -1154,7 +1168,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'support@outbid
 
         <section class="article-section">
           <h2>2. Payment Data</h2>
-          <p>All payments for Creator Pro and Custom Event Setup are processed directly by <strong>Paddle.com</strong> (Merchant of Record). OutbidFC does <strong>not</strong> see, store, or process credit card numbers or banking credentials. Paddle shares only basic order confirmation details (email, product, subscription status) necessary to fulfill your purchase.</p>
+          <p>All payments for Creator Pro and Custom Event Setup are processed directly by <strong>Gumroad</strong> (Merchant of Record). OutbidFC does <strong>not</strong> see, store, or process credit card numbers or banking credentials. Gumroad shares only basic order confirmation details (license key, product, subscription status) necessary to fulfill your purchase.</p>
         </section>
 
         <section class="article-section">
@@ -1172,7 +1186,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'support@outbid
 
   return renderPageShell({
     title: 'Privacy Policy | OutbidFC',
-    description: 'Privacy Policy explaining how OutbidFC handles ephemeral auction room data, local storage, and Paddle billing privacy.',
+    description: 'Privacy Policy explaining how OutbidFC handles ephemeral auction room data, local storage, and Gumroad billing privacy.',
     canonicalUrl: `${origin}/privacy`,
     origin,
     content,
@@ -1189,13 +1203,13 @@ export function renderRefundPage(origin: string, supportEmail = 'support@outbidf
       </nav>
       <article class="article-shell">
         <h1 class="article-title">Refund &amp; Cancellation Policy</h1>
-        <p class="article-lead">Last updated: ${updated}. All paid purchases on OutbidFC are backed by a clear 14-day refund policy processed through Paddle.</p>
+        <p class="article-lead">Last updated: ${updated}. All paid purchases on OutbidFC are backed by a clear 14-day refund policy processed through Gumroad.</p>
 
         <section class="article-section">
           <h2>1. Creator Pro Monthly Subscriptions ($9/month)</h2>
           <ul>
             <li><strong>14-Day Refund Window:</strong> If you are not satisfied with Creator Pro, request a full refund within <strong>14 days</strong> of your initial charge or renewal date—no hassle.</li>
-            <li><strong>Cancel Anytime:</strong> You can cancel your subscription at any time via the link in your Paddle receipt email or by contacting us. Your access continues until the end of the current paid period with no future charges.</li>
+            <li><strong>Cancel Anytime:</strong> You can cancel your subscription at any time via the manage link in your Gumroad receipt email or by contacting us. Your access continues until the end of the current paid period with no future charges.</li>
           </ul>
         </section>
 
@@ -1206,7 +1220,7 @@ export function renderRefundPage(origin: string, supportEmail = 'support@outbidf
 
         <section class="article-section">
           <h2>3. How to Request a Refund</h2>
-          <p>Reply directly to your Paddle receipt email, visit Paddle buyer support, or email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a> with your order ID and email address. Approved refunds are issued back to your original payment method by Paddle.com (typically 3–10 business days depending on your bank).</p>
+          <p>Reply directly to your Gumroad receipt email, or email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#38bdf8;">${escapeHtml(supportEmail)}</a> with your order ID and email address. Approved refunds are issued back to your original payment method by Gumroad (typically 3–10 business days depending on your bank).</p>
         </section>
       </article>
     </div>

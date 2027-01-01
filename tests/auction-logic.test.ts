@@ -10,7 +10,10 @@ import { parseCustomPlayers, simulateAuctionSummary } from '../src/shared/config
 import { verifyPaddleSignature } from '../src/worker/paddle-webhook';
 import {
   LICENSE_KEY_REGEX,
+  evaluateGumroadPurchase,
   generateLicenseKey,
+  isValidLicenseKey,
+  parseGumroadPing,
   parsePaddleEvent,
   sanitizeChannelName,
   sanitizeHexColor,
@@ -420,5 +423,85 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
     expect(successHtml).toContain('id="pro-activate-form"');
     expect(successHtml).toContain('/api/pro/claim?txn=');
     expect(successHtml).toContain('/api/pro/verify');
+  });
+
+  it('validates Gumroad license keys, evaluates purchases, parses pings, and renders overlay links', () => {
+    const proPid = '0-Kzie2uZtiZjekq0v_V-w==';
+    const setupPid = 'uCdfG0bjbiEXKsDjHFacpA==';
+
+    expect(isValidLicenseKey('OFC-ABCD-2345-WXYZ')).toBe(true);
+    expect(isValidLicenseKey('1234ABCD-5678EFGH-9012IJKL-3456MNOP')).toBe(true);
+    expect(isValidLicenseKey('bad-key')).toBe(false);
+
+    expect(
+      evaluateGumroadPurchase(
+        { success: true, purchase: { id: 'sale_1', product_id: proPid, refunded: false, disputed: false } },
+        proPid,
+        setupPid,
+      ),
+    ).toMatchObject({ valid: true, active: true, status: 'active', plan: 'pro', saleId: 'sale_1' });
+
+    expect(
+      evaluateGumroadPurchase(
+        { success: true, purchase: { id: 'sale_2', product_id: setupPid, refunded: true } },
+        proPid,
+        setupPid,
+      ),
+    ).toMatchObject({ valid: true, active: false, status: 'canceled', plan: 'setup' });
+
+    expect(
+      evaluateGumroadPurchase(
+        { success: true, purchase: { id: 'sale_3', product_id: proPid, subscription_failed_at: '2027-01-01T00:00:00Z' } },
+        proPid,
+        setupPid,
+      ),
+    ).toMatchObject({ valid: true, active: false, status: 'past_due' });
+
+    expect(
+      evaluateGumroadPurchase(
+        { success: true, purchase: { id: 'sale_4', product_id: proPid, subscription_ended_at: '2027-01-01T00:00:00Z' } },
+        proPid,
+        setupPid,
+      ),
+    ).toMatchObject({ valid: true, active: false, status: 'canceled' });
+
+    expect(
+      evaluateGumroadPurchase(
+        { success: true, purchase: { id: 'sale_5', product_id: proPid, chargebacked: true } },
+        proPid,
+        setupPid,
+      ),
+    ).toMatchObject({ valid: true, active: false, status: 'canceled' });
+
+    const ping = parseGumroadPing(
+      new URLSearchParams({
+        seller_id: 'seller_abc',
+        product_id: setupPid,
+        sale_id: 'sale_9',
+        license_key: '1234abcd-5678efgh-9012ijkl-3456mnop',
+        resource_name: 'sale',
+      }),
+      proPid,
+      setupPid,
+    );
+    expect(ping).toMatchObject({
+      sellerId: 'seller_abc',
+      productId: setupPid,
+      plan: 'setup',
+      licenseKey: '1234ABCD-5678EFGH-9012IJKL-3456MNOP',
+      revoked: false,
+    });
+
+    const proGumroadHtml = renderProPage('https://outbidfc.app', {
+      checkoutUrl: '',
+      gumroadProUrl: 'https://outbidfc.gumroad.com/l/creator-pro',
+      gumroadSetupUrl: 'https://outbidfc.gumroad.com/l/custom-event-setup',
+      supportEmail: 'support@outbidfc.app',
+    });
+    expect(proGumroadHtml).toContain('https://gumroad.com/js/gumroad.js');
+    expect(proGumroadHtml).toContain('https://outbidfc.gumroad.com/l/creator-pro?wanted=true');
+    expect(proGumroadHtml).toContain('https://outbidfc.gumroad.com/l/custom-event-setup?wanted=true');
+    expect(proGumroadHtml).not.toMatch(/ghusharibnajam/i);
+    expect(proGumroadHtml).not.toMatch(/localStorage/i);
   });
 });

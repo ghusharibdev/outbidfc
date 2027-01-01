@@ -197,7 +197,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
     e.preventDefault();
     const key = proInput.trim().toUpperCase();
     if (!key) {
-      setProError('Enter your OFC-XXXX-XXXX-XXXX Creator Pro key.');
+      setProError('Enter your Gumroad or Creator Pro license key.');
       return;
     }
     setProSaving(true);
@@ -1694,11 +1694,11 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
             ) : (
               <form onSubmit={handleUnlockPro} style={{ display: 'grid', gap: 12 }}>
                 <p className="card-desc" style={{ margin: 0 }}>
-                  Paste your Creator Pro key to remove the OutbidFC watermark in OBS Mode and unlock custom channel branding.
+                  Paste your Gumroad license key (or Creator Pro key) to remove the OutbidFC watermark in OBS Mode and unlock custom channel branding.
                 </p>
                 <input
                   className="input"
-                  placeholder="OFC-XXXX-XXXX-XXXX"
+                  placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
                   value={proInput}
                   onChange={(e) => setProInput(e.target.value)}
                   autoComplete="off"

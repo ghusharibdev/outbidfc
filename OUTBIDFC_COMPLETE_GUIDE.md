@@ -1,7 +1,7 @@
 # OutbidFC — Complete Project & Session Master Documentation
 
 > **Document Generated:** 2027-01-01 (PKT)  
-> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `ab21dc9`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
+> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `d1186d0`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
 > **Living Document Rule:** Read this file before starting any change in this repository. Whenever code, config, infrastructure, SEO, payments, or pending items change, update the affected lines with an inline **`[CHANGED: YYYY-MM-DD]`** marker and append a bullet to **`## 10. Living Change Log`** (see `AGENTS.md`).  
 > **Security Note:** This public repository copy intentionally omits private API keys, webhook secrets, OAuth tokens, personal emails, account/zone IDs, local user paths, and personal KYC/banking details.
 
@@ -21,7 +21,7 @@
 | **Remotion Promo Workspace** | `<promo-studio-dir>` (`outbidfc-promos`) `[CHANGED: 2027-01-01]` |
 | **Cloudflare Account / Zone IDs** | Configured in Cloudflare Dashboard & GitHub Secrets (omitted from public repo) `[CHANGED: 2027-01-01]` |
 | **Nameservers** | `rocky.ns.cloudflare.com`, `meera.ns.cloudflare.com` |
-| **Core Stack** | Cloudflare Workers · SQLite Durable Objects (`AuctionRoom`, `LicenseStore`) · Hono SSR · React 19 · Vite 6 · Tailwind CSS v4 · TypeScript · Vitest · GitHub Actions CI/CD · Paddle Billing v2 · Remotion 4 + FFmpeg | `[CHANGED: 2027-01-01]`
+| **Core Stack** | Cloudflare Workers · SQLite Durable Objects (`AuctionRoom`, `LicenseStore`) · Hono SSR · React 19 · Vite 6 · Tailwind CSS v4 · TypeScript · Vitest · GitHub Actions CI/CD · Gumroad Checkout + Ping/License API · Remotion 4 + FFmpeg | `[CHANGED: 2027-01-01]`
 
 ---
 
@@ -93,7 +93,8 @@ Pulled via `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) from EA's pub
 - `POST /api/rooms` — Create Durable Object room (with collision retry)
 - `GET /api/rooms/:code/state` — Room snapshot JSON (`no-store`)
 - `GET /api/rooms/:code/ws` — Real-time WebSocket upgrade
-- `POST /api/webhooks/paddle` — Signed Paddle Billing v2 webhook receiver (`256 KB` cap + HMAC verification via `src/worker/paddle-webhook.ts`, persisted idempotently in SQLite Durable Object `LicenseStore`) `[CHANGED: 2027-01-01]`
+- `POST /api/webhooks/gumroad` — Gumroad Ping webhook receiver (validates `seller_id`, reconciles authoritatively against Gumroad License API v2, updates `LicenseStore`) `[CHANGED: 2027-01-01]`
+- `POST /api/webhooks/paddle` — Legacy signed Paddle Billing v2 webhook receiver (kept intact behind `PADDLE_WEBHOOK_SECRET`) `[CHANGED: 2027-01-01]`
 - `GET /api/pro/claim` — Claim Creator Pro license key (`OFC-XXXX-XXXX-XXXX`) by Paddle `txn_...` ID `[CHANGED: 2027-01-01]`
 - `POST /api/pro/verify` — Verify active license key and load saved channel name/accent color `[CHANGED: 2027-01-01]`
 - `POST /api/pro/preferences` — Save custom OBS channel name and accent color for an active license key `[CHANGED: 2027-01-01]`
@@ -235,18 +236,17 @@ Diagnosed intermittent mobile `"connection error"` drops caused by Cloudflare ad
 
 ---
 
-## 5. Payments & Monetization (Paddle Billing v2)
+## 5. Payments & Monetization (Gumroad Overlay + License API v2) `[CHANGED: 2027-01-01]`
 
+- **Active Provider — Gumroad (`https://outbidfc.gumroad.com`):** Switched from Paddle after Paddle's domain review declined `outbidfc.app` under its strict Merchant of Record AUP (gaming companion/auction wording + custom service tier). Gumroad officially supports individual sellers in Pakistan with direct local PKR bank payouts. `[CHANGED: 2027-01-01]`
 - **Public Env Config (`wrangler.jsonc`):**
-  - `PADDLE_ENV`: `"production"`
-  - `PADDLE_CLIENT_TOKEN`: configured in `wrangler.jsonc` (public client-side token)
-  - `PADDLE_PRO_PRICE_ID`: `pri_01mb67hzw0fmwf3p0fc5nswrz8` (`$9 / month`)
-  - `PADDLE_SETUP_PRICE_ID`: `pri_01mb67kc66xrz33r4hz7qp71m3` (`$49 one-time`)
+  - `GUMROAD_SELLER_ID`: `"LDhg1DRira4XvbTuAZWFUQ=="`
+  - `GUMROAD_PRO_URL`: `"https://outbidfc.gumroad.com/l/creator-pro"` (`$9 / month` membership, product ID `0-Kzie2uZtiZjekq0v_V-w==`)
+  - `GUMROAD_SETUP_URL`: `"https://outbidfc.gumroad.com/l/custom-event-setup"` (`$49 one-time`, product ID `uCdfG0bjbiEXKsDjHFacpA==`)
   - `SUPPORT_EMAIL`: `support@outbidfc.app`
-- **Webhook Endpoint:** `POST /api/webhooks/paddle` with `Paddle-Signature` HMAC verification (`src/worker/paddle-webhook.ts`), idempotently issuing/updating `OFC-XXXX-XXXX-XXXX` keys inside `LicenseStore` SQLite Durable Object (`src/worker/license-store.ts`). `[CHANGED: 2027-01-01]`
-- **Creator Pro Activation & Live Room Unlock:** `/pro` handles `checkout.completed` redirects to `/pro/success?txn=...` plus inline checkout error feedback; `/pro/success` polls `/api/pro/claim` and supports manual `txn_...` / `OFC-...` activation; `/room/:code` includes a **Brand** modal to unlock watermark-free OBS Mode, save custom channel name + accent color, and copy `?obs=1&pro=<key>` URLs. `[CHANGED: 2027-01-01]`
-- **Compliance Pages:** `/pro`, `/pro/success`, `/terms`, `/privacy`, `/refund` with full Paddle Merchant of Record disclosure.
-- **Payout Status:** USD Wire Transfer payout method submitted in Paddle Dashboard (pending Paddle verification/KYC). `[CHANGED: 2027-01-01]`
+- **Webhook & License Verification:** `POST /api/webhooks/gumroad` validates `seller_id` and reconciles sales/refunds directly against `POST https://api.gumroad.com/v2/licenses/verify`. `POST /api/pro/verify` accepts both Gumroad `8-8-8-8` license keys (15-minute cached live verification) and `OFC-4-4-4` keys, persisting active status & OBS branding preferences inside `LicenseStore` SQLite Durable Object. `[CHANGED: 2027-01-01]`
+- **Creator Pro Activation & Live Room Unlock:** `/pro` uses Gumroad overlay checkout (`gumroad.com/js/gumroad.js` + `?wanted=true`); `/pro/success` activates/verifies license keys; `/room/:code` includes a **Brand** modal to remove the OBS watermark, save custom channel name + accent color, and copy `?obs=1&pro=<key>` URLs. `[CHANGED: 2027-01-01]`
+- **Compliance Pages:** `/pro`, `/pro/success`, `/terms`, `/privacy`, `/refund` updated to name **Gumroad** as Merchant of Record. `[CHANGED: 2027-01-01]`
 
 ---
 
@@ -275,7 +275,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `feat(payments)`: add SQLite `LicenseStore` DO, Paddle event lifecycle handling, `/pro/success` key claiming, and live OBS branding unlock `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `feat(payments)`: switch live checkout & Merchant of Record disclosures to Gumroad (`outbidfc.gumroad.com`), add Ping webhook & live License API v2 verification `[CHANGED: 2027-01-01]` |
+| `d1186d0` | 2027-01-01 | `feat(payments)`: add SQLite `LicenseStore` DO, Paddle event lifecycle handling, `/pro/success` key claiming, and live OBS branding unlock `[CHANGED: 2027-01-01]` |
 | `ab21dc9` | 2027-01-01 | `fix(hero)`: refine desktop card-spread resting/hover bounds so hovered cards clear headline & viewport edge strictly `[CHANGED: 2027-01-01]` |
 | `c7c2b7f` | 2027-01-01 | `fix(hero)`: tighten card-spread bounds to prevent overlap and `320px` overflow `[CHANGED: 2027-01-01]` |
 | `5ed7726` | 2027-01-01 | `feat(hero)`: inline hero card WebP assets for unified instant paint and add card-spread hover animation `[CHANGED: 2027-01-01]` |
@@ -308,7 +309,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | Area | Status | What's Left / Limitation |
 |---|---|---|
-| **Paddle Live Checkout & Payouts** | In progress (awaiting owner KYC & secret) | 1) Complete Paddle Account Setup & Business Verification (KYC) so `outbidfc.app` domain review starts. 2) Copy the Paddle webhook `Secret key` into Cloudflare Workers as `PADDLE_WEBHOOK_SECRET`. 3) Wait for USD Wire Transfer payout method approval. `[CHANGED: 2027-01-01]` |
+| **Gumroad Payouts & Publish** | Waiting on owner payout form | 1) Complete Pakistan bank payout & ID details in Gumroad `Settings → Payments`. 2) Click **Publish** on both saved Gumroad draft products (`OutbidFC Creator Pro` `$9/mo` and `OutbidFC Custom Event Setup` `$49`). Optionally migrate later to Polar.sh (`~5% + $0.50`) for lower fees once revenue grows. `[CHANGED: 2027-01-01]` |
+| **Paddle (Legacy / Declined)** | Declined on AUP review | Paddle rejected `outbidfc.app` domain review; appeal form optional. Replaced with Gumroad on `/pro` and legal pages while keeping `/api/webhooks/paddle` intact. `[CHANGED: 2027-01-01]` |
 | **Creator Pro Entitlement Backend** | Built & live `[CHANGED: 2027-01-01]` | `LicenseStore` SQLite Durable Object now handles webhook key issuance, subscription lifecycle status updates, `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, and watermark-free OBS branding inside `/room/:code`. `[CHANGED: 2027-01-01]` |
 | **Cloudflare ECH Toggle** | Platform limitation (Free plan) | `HTTP/3 (QUIC)` is **OFF** (`alpn=h2` only), which fixes the major mobile drop cause. Cloudflare Free plan hides the `Encrypted Client Hello (ECH)` toggle, so `ech=` still appears in DNS Type 65. Only upgrade/ACM/API override could toggle ECH if a specific ISP still resets ECH TLS handshakes. |
 | **GSC Individual "Request Indexing"** | Hit CAPTCHA | We never bypass CAPTCHAs. Domain property + `sitemap.xml` (13 pages) are already verified & accepted; optionally click "Request Indexing" manually in Google Search Console for top URLs (`/`, `/fc-mobile`, `/fc-27`, `/pro`). |
@@ -370,6 +372,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Switched live checkout & Merchant of Record disclosures to **Gumroad** (`https://outbidfc.gumroad.com/l/creator-pro` & `/custom-event-setup`) after Paddle declined `outbidfc.app` under its AUP. Added `POST /api/webhooks/gumroad` Ping reconciliation, live `api.gumroad.com/v2/licenses/verify` checks in `POST /api/pro/verify` (15-min cache in `LicenseStore`), Gumroad `8-8-8-8` key support across `/pro/success` and `/room/:code` **Brand** modal, and fixed `/pro/success` subtitle centering.
 - **[CHANGED: 2027-01-01]** Wired end-to-end Paddle Billing v2 entitlement backend (`LicenseStore` SQLite Durable Object v2 migration), idempotent webhook lifecycle handling (`transaction.completed` + subscription events), `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, inline `/pro` checkout error feedback, interactive `/pro/success` key claim/activation page, and live **Brand** modal in `/room/:code` that removes the OBS watermark and applies custom channel name/accent color.
 - **[CHANGED: 2027-01-01]** Refined desktop hero card-spread geometry (`margin: -96px`, resting `±9° / 0.81`, group hover `±20px / ±13° / 0.87`, direct pull-out `±22px / ±7° / 0.93`) so hovered cards keep a crisp dramatic hand-fan spread while strictly clearing both the `"Stage"` headline and the right viewport edge.
 - **[CHANGED: 2027-01-01]** Inlined the 3 homepage hero card images (Yamal, Mbappé, Salah + flags/crests) as compact RGBA WebP data URIs (`scripts/build-hero-assets.py` → `src/worker/hero-assets.ts`) so all hero cards paint 100% unified on frame 0 with zero external pop-in; added realistic wrist-pivot card-spread hover & individual pull-out animations (plus keyboard focus support) in `styles.css`.

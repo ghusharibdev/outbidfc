@@ -1,9 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEFAULT_ACCENT,
+  GUMROAD_KEY_REGEX,
   LICENSE_KEY_REGEX,
+  evaluateGumroadPurchase,
   generateLicenseKey,
+  isValidLicenseKey,
   normalizeLicenseKey,
+  parseGumroadPing,
   parsePaddleEvent,
   sanitizeChannelName,
   sanitizeHexColor,
@@ -13,9 +17,13 @@ import {
 } from '../shared/license';
 
 export {
+  GUMROAD_KEY_REGEX,
   LICENSE_KEY_REGEX,
+  evaluateGumroadPurchase,
   generateLicenseKey,
+  isValidLicenseKey,
   normalizeLicenseKey,
+  parseGumroadPing,
   parsePaddleEvent,
   sanitizeChannelName,
   sanitizeHexColor,
@@ -38,6 +46,16 @@ export interface LicenseVerifyResult {
   status?: LicenseStatus;
   channelName?: string;
   accentColor?: string;
+  updatedAt?: number;
+}
+
+export interface UpsertVerifiedLicenseInput {
+  licenseKey: string;
+  plan: LicensePlan;
+  status: LicenseStatus;
+  transactionId?: string | null;
+  subscriptionId?: string | null;
+  customerId?: string | null;
 }
 
 export interface ApplyWebhookResult {
@@ -252,9 +270,70 @@ export class LicenseStore extends DurableObject<Env> {
     };
   }
 
+  async upsertVerifiedLicense(input: UpsertVerifiedLicenseInput): Promise<LicenseVerifyResult> {
+    const key = normalizeLicenseKey(input.licenseKey);
+    if (!isValidLicenseKey(key)) return { active: false };
+    const now = Date.now();
+    const existing = this.ctx.storage.sql
+      .exec<LicenseRow>('SELECT * FROM licenses WHERE license_key = ?', key)
+      .toArray()[0];
+
+    if (existing) {
+      this.ctx.storage.sql.exec(
+        `UPDATE licenses
+         SET plan = ?,
+             status = ?,
+             transaction_id = COALESCE(?, transaction_id),
+             subscription_id = COALESCE(?, subscription_id),
+             customer_id = COALESCE(?, customer_id),
+             updated_at = ?
+         WHERE license_key = ?`,
+        input.plan,
+        input.status,
+        input.transactionId ?? null,
+        input.subscriptionId ?? null,
+        input.customerId ?? null,
+        now,
+        key,
+      );
+      return {
+        active: input.status === 'active',
+        plan: input.plan,
+        status: input.status,
+        channelName: existing.channel_name,
+        accentColor: sanitizeHexColor(existing.accent_color),
+        updatedAt: now,
+      };
+    }
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO licenses (
+        license_key, plan, status, transaction_id, subscription_id, customer_id,
+        channel_name, accent_color, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?)`,
+      key,
+      input.plan,
+      input.status,
+      input.transactionId ?? null,
+      input.subscriptionId ?? null,
+      input.customerId ?? null,
+      DEFAULT_ACCENT,
+      now,
+      now,
+    );
+    return {
+      active: input.status === 'active',
+      plan: input.plan,
+      status: input.status,
+      channelName: '',
+      accentColor: DEFAULT_ACCENT,
+      updatedAt: now,
+    };
+  }
+
   async verifyKey(rawKey: string): Promise<LicenseVerifyResult> {
     const key = normalizeLicenseKey(rawKey);
-    if (!LICENSE_KEY_REGEX.test(key)) return { active: false };
+    if (!isValidLicenseKey(key)) return { active: false };
     const row = this.ctx.storage.sql
       .exec<LicenseRow>('SELECT * FROM licenses WHERE license_key = ?', key)
       .toArray()[0];
@@ -265,6 +344,7 @@ export class LicenseStore extends DurableObject<Env> {
       status: row.status as LicenseStatus,
       channelName: row.channel_name,
       accentColor: sanitizeHexColor(row.accent_color),
+      updatedAt: row.updated_at,
     };
   }
 
@@ -274,7 +354,7 @@ export class LicenseStore extends DurableObject<Env> {
     rawAccentColor: string,
   ): Promise<{ ok: boolean; error?: string; channelName?: string; accentColor?: string }> {
     const key = normalizeLicenseKey(rawKey);
-    if (!LICENSE_KEY_REGEX.test(key)) {
+    if (!isValidLicenseKey(key)) {
       return { ok: false, error: 'Invalid license key format' };
     }
     const row = this.ctx.storage.sql
