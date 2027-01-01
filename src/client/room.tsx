@@ -996,8 +996,10 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                 Room <span className="text-gradient tabular">{room.code}</span>
               </h1>
               <p style={{ color: 'var(--text-muted)', maxWidth: 480, margin: 0 }}>
-                Share the code or invite URL with friends. {room.managers.length} managers ready
-                ({room.config.botCount} AI bot{room.config.botCount === 1 ? '' : 's'}).
+                Share the code or invite URL with friends. {room.managers.length} manager{room.managers.length === 1 ? '' : 's'} ready
+                ({room.config.botCount === 0
+                  ? 'Friends only · 0 AI bots'
+                  : `${room.config.botCount} AI bot${room.config.botCount === 1 ? '' : 's'}`}).
               </p>
 
               <div className="lobby-summary-bar" style={{ maxWidth: 640, width: '100%', justifyContent: 'center' }}>
@@ -1057,6 +1059,52 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                 ))}
               </div>
 
+              {isHost && (
+                <div className="room-lobby-bots" role="group" aria-label="AI Bots">
+                  <span className="field-label" style={{ marginBottom: 0, marginRight: 4 }}>
+                    AI Bots:
+                  </span>
+                  {(
+                    [
+                      { count: 0, label: 'Friends Only (0)' },
+                      { count: 1, label: '+1 Bot' },
+                      { count: 2, label: '+2 Bots' },
+                      { count: 3, label: '+3 Bots' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = room.config.botCount === opt.count;
+                    return (
+                      <button
+                        key={opt.count}
+                        type="button"
+                        aria-pressed={active}
+                        className={`btn btn-sm ${
+                          active
+                            ? opt.count === 0
+                              ? 'btn-primary'
+                              : 'btn-secondary'
+                            : 'btn-ghost'
+                        }`}
+                        style={
+                          active && opt.count > 0
+                            ? {
+                                borderColor: 'rgba(56, 189, 248, 0.65)',
+                                background: 'rgba(56, 189, 248, 0.16)',
+                                color: '#bae6fd',
+                              }
+                            : undefined
+                        }
+                        onClick={() =>
+                          sendMsg({ type: 'updateConfig', patch: { botCount: opt.count } })
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                 <button type="button" className="btn btn-secondary btn-lg" onClick={copyInvite}>
                   {copied ? '✓ Invite Link Copied' : 'Copy Invite Link'}
@@ -1065,12 +1113,19 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                   <button
                     type="button"
                     className="btn btn-primary btn-lg"
+                    disabled={room.managers.length < 2}
                     onClick={() => sendMsg({ type: 'startAuction' })}
                   >
                     Start Live Auction →
                   </button>
                 )}
               </div>
+
+              {isHost && room.managers.length < 2 && (
+                <p className="bot-helper-note" style={{ marginTop: -8 }}>
+                  Waiting for at least 1 friend to join — or tap +1 Bot above to start solo.
+                </p>
+              )}
             </div>
           )}
 

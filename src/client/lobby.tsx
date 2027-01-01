@@ -20,7 +20,7 @@ interface PoolsPayload {
   fc27: { pools: PoolSummary[] };
 }
 
-type PlayStyleKey = 'classic' | 'chaos' | 'friends';
+type PlayStyleKey = 'classic' | 'chaos' | 'pure';
 
 const SAMPLE_CSV = `Name,Pos,OVR,Program,Club,Nation,Price
 Petr Cech,GK,124,Winter Wonders,Icons,Czechia,44
@@ -139,7 +139,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   const [increment, setIncrement] = useState(5);
   const [reserve, setReserve] = useState(defaultMode === 'fc-27' ? 4 : 5);
   const [totalLots, setTotalLots] = useState(36);
-  const [botCount, setBotCount] = useState(2);
+  const [botCount, setBotCount] = useState(0);
   const [mysteryEnabled, setMysteryEnabled] = useState(true);
   const [stealTokens, setStealTokens] = useState(1);
   const [priceDropEnabled, setPriceDropEnabled] = useState(true);
@@ -198,7 +198,6 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
       setIncrement(selectedPoolObj?.defaultIncrement ?? 5);
       setReserve(selectedPoolObj?.defaultReserve ?? (mode === 'fc-27' ? 4 : 5));
       setTotalLots(36);
-      setBotCount(2);
       setMysteryEnabled(true);
       setStealTokens(1);
       setPriceDropEnabled(true);
@@ -212,7 +211,6 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
       if (preset.bidIncrement) setIncrement(preset.bidIncrement);
       if (preset.minReservePerSlot) setReserve(preset.minReservePerSlot);
       if (preset.totalLots) setTotalLots(preset.totalLots);
-      setBotCount(2);
       setMysteryEnabled(true);
       setStealTokens(2);
       setPriceDropEnabled(true);
@@ -226,8 +224,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
       setIncrement(selectedPoolObj?.defaultIncrement ?? 5);
       setReserve(selectedPoolObj?.defaultReserve ?? (mode === 'fc-27' ? 4 : 5));
       setTotalLots(36);
-      setBotCount(0);
-      setMysteryEnabled(true);
+      setMysteryEnabled(false);
       setStealTokens(1);
       setPriceDropEnabled(true);
       setChaosEnabled(false);
@@ -329,9 +326,9 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
   };
 
   const summaryBits = [
+    botCount === 0 ? 'Friends only (0 bots)' : `${botCount} AI bot${botCount === 1 ? '' : 's'}`,
     `$${budget}M budget`,
     `${timerSec}s timer`,
-    botCount === 0 ? 'Friends only' : `${botCount} AI bot${botCount === 1 ? '' : 's'}`,
     stealTokens === 0 ? 'Steals off' : `${stealTokens} steal${stealTokens === 1 ? '' : 's'}`,
     mysteryEnabled ? 'Mystery ON' : 'Mystery OFF',
     chaosEnabled ? `${chaosFreq} chaos` : 'Chaos OFF',
@@ -428,15 +425,15 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
         </form>
       ) : (
         <div style={{ display: 'grid', gap: 18 }}>
-          {/* 1-Click Play Style Presets */}
+          {/* 1-Click Rule Style Presets */}
           <div>
             <div className="field-label-row">
               <span className="field-label" style={{ marginBottom: 0 }}>
-                1. Pick a Play Style
+                1. Pick a Rule Style
               </span>
               <InfoTip
                 id="tip-playstyle"
-                text="Tap a preset to configure rules automatically — no manual tweaking needed. You can still customize anything below."
+                text="Presets only adjust game rules (chaos, mystery, timer & steals). They never change your AI Bots setting below."
               />
             </div>
             <div className="playstyle-grid">
@@ -449,7 +446,7 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                   <strong>Classic Draft</strong>
                   <span className="pill pill-emerald">Default</span>
                 </div>
-                <p>Balanced rules, Mystery ON, 1 Steal &amp; 2 smart AI bots.</p>
+                <p>Balanced budget, Mystery ON, 1 Steal &amp; medium chaos twists.</p>
               </button>
 
               <button
@@ -461,21 +458,68 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                   <strong>Chaos Arena</strong>
                   <span className="pill pill-amber">Creators</span>
                 </div>
-                <p>High chaos twists, 2 Steals, fast 10s timer &amp; drama.</p>
+                <p>High chaos twists, 2 Steals, fast 10s timer &amp; big drama.</p>
               </button>
 
               <button
                 type="button"
-                className={`playstyle-card ${playStyle === 'friends' ? 'playstyle-active' : ''}`}
-                onClick={() => applyPlayStyle('friends')}
+                className={`playstyle-card ${playStyle === 'pure' ? 'playstyle-active-cyan' : ''}`}
+                onClick={() => applyPlayStyle('pure')}
               >
                 <div className="playstyle-head">
-                  <strong>Friends Only</strong>
-                  <span className="pill pill-cyan">PvP</span>
+                  <strong>Pure Skill</strong>
+                  <span className="pill pill-cyan">Competitive</span>
                 </div>
-                <p>0 AI bots, pure skill bidding with Chaos Events off.</p>
+                <p>No Chaos Events, no Mystery cards — pure valuation &amp; bidding.</p>
               </button>
             </div>
+          </div>
+
+          {/* Dedicated Opponents / AI Bots Picker (decoupled from Rule Style) */}
+          <div>
+            <div className="field-label-row">
+              <span className="field-label" style={{ marginBottom: 0 }}>
+                2. Opponents (AI Bots)
+              </span>
+              <InfoTip
+                id="tip-bots"
+                text="Default is Friends Only (0 Bots) so no bots surprise you. Add 1–3 smart AI bots anytime for solo practice or extra rivals."
+              />
+            </div>
+            <div className="bot-picker-grid" role="group" aria-label="AI Bots">
+              {(
+                [
+                  { count: 0, title: 'Friends Only', sub: '0 AI Bots' },
+                  { count: 1, title: '+1 AI Bot', sub: '1 AI rival' },
+                  { count: 2, title: '+2 AI Bots', sub: '2 AI rivals' },
+                  { count: 3, title: '+3 AI Bots', sub: '3 AI rivals' },
+                ] as const
+              ).map((opt) => {
+                const active = botCount === opt.count;
+                const activeClass = active
+                  ? opt.count === 0
+                    ? 'bot-pill-active'
+                    : 'bot-pill-active-cyan'
+                  : '';
+                return (
+                  <button
+                    key={opt.count}
+                    type="button"
+                    aria-pressed={active}
+                    className={`bot-pill ${activeClass}`}
+                    onClick={() => setBotCount(opt.count)}
+                  >
+                    <strong>{opt.title}</strong>
+                    <span>{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="bot-helper-note">
+              {botCount === 0
+                ? 'Real players only — no AI bots will join. Share your room code with friends (you can still add bots inside the lobby).'
+                : `${botCount} smart AI bot${botCount === 1 ? '' : 's'} enabled — friends can still join with your room code too.`}
+            </p>
           </div>
 
           {/* 4 Essential Simple Fields */}
@@ -703,28 +747,6 @@ const LobbyApp: React.FC<{ defaultMode: GameMode }> = ({ defaultMode }) => {
                       <option value={1}>1 token</option>
                       <option value={2}>2 tokens</option>
                       <option value={3}>3 tokens</option>
-                    </select>
-                  </div>
-                  <div className="lobby-num-last">
-                    <div className="field-label-row">
-                      <label className="field-label" htmlFor="bots-select" style={{ marginBottom: 0 }}>
-                        AI Bots
-                      </label>
-                      <InfoTip
-                        id="tip-bots"
-                        text="Smart bots that bid and build proper formations. Pick 0 for friends only, or 1–3 for solo/small groups."
-                      />
-                    </div>
-                    <select
-                      id="bots-select"
-                      className="select tabular"
-                      value={botCount}
-                      onChange={(e) => setBotCount(Number(e.target.value))}
-                    >
-                      <option value={0}>0 (Friends only)</option>
-                      <option value={1}>1 AI Bot</option>
-                      <option value={2}>2 AI Bots</option>
-                      <option value={3}>3 AI Bots</option>
                     </select>
                   </div>
                 </div>
