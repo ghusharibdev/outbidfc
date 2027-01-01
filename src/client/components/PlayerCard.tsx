@@ -204,6 +204,21 @@ export const PlayerCardView: React.FC<{
                 referrerPolicy="no-referrer"
                 onError={() => setClubFailed(true)}
               />
+            ) : card.club === 'Icons' ? (
+              <span className="fc-badge-icon-crest" title="Icon" aria-label="Icon">
+                <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 2.2L20 5.4V11.8C20 16.9 16.4 20.4 12 21.8C7.6 20.4 4 16.9 4 11.8V5.4L12 2.2Z"
+                    fill="#b69348"
+                    stroke="#fff7d6"
+                    strokeWidth="1.35"
+                  />
+                  <path
+                    d="M12 6.8L13.45 10.05L17 10.4L14.3 12.75L15.1 16.2L12 14.35L8.9 16.2L9.7 12.75L7 10.4L10.55 10.05L12 6.8Z"
+                    fill="#fffdf2"
+                  />
+                </svg>
+              </span>
             ) : (
               <span className="fc-badge-club-pill" title={card.club}>
                 {shortClub(card.club)}

@@ -535,7 +535,7 @@ textarea:focus-visible {
 .hero-fan .hero-fan-right:focus-visible {
   z-index: 6;
   transform: translateX(22px) translateY(-14px) rotate(7deg) scale(0.93);
-  filter: drop-shadow(0 28px 42px rgba(16, 185, 129, 0.34));
+  filter: drop-shadow(0 28px 42px rgba(244, 223, 158, 0.42));
 }
 
 @media (max-width: 1024px) {
@@ -553,7 +553,8 @@ textarea:focus-visible {
   .hero-showcase .fc-st6 label { font-size: 0.46rem; }
   .hero-showcase .fc-st6 span { font-size: 0.78rem; }
   .hero-showcase .fc-badge-flag { width: 18px; height: 12px; }
-  .hero-showcase .fc-badge-club { width: 16px; height: 16px; }
+  .hero-showcase .fc-badge-club,
+  .hero-showcase .fc-badge-icon-crest { width: 16px; height: 16px; }
   .hero-fan-left { margin-right: -66px; }
   .hero-fan-right { margin-left: -66px; }
   .hero-fan:hover .hero-fan-left,
@@ -590,7 +591,8 @@ textarea:focus-visible {
   .hero-showcase .fc-st6 span { font-size: 0.64rem; }
   .hero-showcase .fc-shield-badges-row { margin-top: 4px; gap: 6px; min-height: 13px; }
   .hero-showcase .fc-badge-flag { width: 14px; height: 10px; }
-  .hero-showcase .fc-badge-club { width: 13px; height: 13px; }
+  .hero-showcase .fc-badge-club,
+  .hero-showcase .fc-badge-icon-crest { width: 13px; height: 13px; }
   .hero-fan-left { margin-right: -54px; transform: rotate(-8deg) translateY(6px) scale(0.84); }
   .hero-fan-center { transform: translateY(-4px) scale(0.96); }
   .hero-fan-right { margin-left: -54px; transform: rotate(8deg) translateY(6px) scale(0.84); }
@@ -645,7 +647,8 @@ textarea:focus-visible {
   .hero-showcase .fc-st6 span { font-size: 0.54rem; }
   .hero-showcase .fc-shield-badges-row { margin-top: 3px; gap: 5px; min-height: 11px; }
   .hero-showcase .fc-badge-flag { width: 12px; height: 8px; }
-  .hero-showcase .fc-badge-club { width: 11px; height: 11px; }
+  .hero-showcase .fc-badge-club,
+  .hero-showcase .fc-badge-icon-crest { width: 11px; height: 11px; }
   .hero-fan-left { margin-right: -50px; transform: rotate(-7deg) translateY(6px) scale(0.82); }
   .hero-fan-center { transform: translateY(-3px) scale(0.95); }
   .hero-fan-right { margin-left: -50px; transform: rotate(7deg) translateY(6px) scale(0.82); }
@@ -1111,12 +1114,13 @@ textarea:focus-visible {
 }
 
 .fc-shield-icon {
-  --shield-bg: linear-gradient(145deg, #fffdf4 0%, #d8c28c 40%, #8f7744 74%, #f5ebd1 100%);
-  --shield-inner: radial-gradient(circle at 62% 24%, rgba(255, 250, 232, 0.34), transparent 48%),
-    linear-gradient(165deg, #4a4233 0%, #242019 58%, #13110d 100%);
-  --shield-ink: #fffbeb;
-  --shield-accent: #f4df9e;
-  --shield-glow: rgba(244, 223, 158, 0.38);
+  --shield-bg: linear-gradient(145deg, #fffdf5 0%, #e7d197 28%, #9b7d3b 58%, #f7ebd0 82%, #b69449 100%);
+  --shield-inner: radial-gradient(circle at 64% 24%, rgba(255, 248, 224, 0.36), transparent 46%),
+    radial-gradient(circle at 22% 76%, rgba(212, 175, 92, 0.2), transparent 52%),
+    linear-gradient(165deg, #4f432e 0%, #241e15 56%, #110e0a 100%);
+  --shield-ink: #fffcf0;
+  --shield-accent: #f5df9c;
+  --shield-glow: rgba(244, 223, 158, 0.44);
 }
 
 .fc-shield-mystery {
@@ -1468,6 +1472,16 @@ textarea:focus-visible {
   height: 20px;
   object-fit: contain;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+
+.fc-badge-icon-crest {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 6px rgba(244, 223, 158, 0.38));
 }
 
 .fc-badge-club-pill {

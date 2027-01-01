@@ -788,6 +788,9 @@ describe('Real-world auction deck, demand pruning & Accelerated Round', () => {
     const fcm = renderModePage('https://outbidfc.app', 'fc-mobile');
     const fc27 = renderModePage('https://outbidfc.app', 'fc-27');
     expect(home).toContain("World&apos;s First Free FC Mobile &amp; EA FC 27 Live Auction Arena");
+    expect(home).toContain('fc-shield-icon');
+    expect(home).toContain('fc-badge-icon-crest');
+    expect(home).toContain('Pelé');
     expect(fcm).toContain("World's First · FC Mobile Live Multiplayer Auction");
     expect(fc27).toContain("World's First · EA FC 27 Live Multiplayer Auction");
   });

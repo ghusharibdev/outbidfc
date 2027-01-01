@@ -70,9 +70,12 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
   const flagHtml = p.nationFlagUrl
     ? `<img src="${escapeHtml(p.nationFlagUrl)}" alt="${escapeHtml(p.nation)}" class="fc-badge-flag" loading="eager" decoding="sync" referrerpolicy="no-referrer" />`
     : `<span class="fc-shield-chip">${escapeHtml((p.nationCode ?? p.nation.slice(0, 3)).toUpperCase())}</span>`;
+  const iconCrestSvg = `<span class="fc-badge-icon-crest" title="Icon" aria-label="Icon"><svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" aria-hidden="true"><path d="M12 2.2L20 5.4V11.8C20 16.9 16.4 20.4 12 21.8C7.6 20.4 4 16.9 4 11.8V5.4L12 2.2Z" fill="url(#iconCrestFill)" stroke="#fff7d6" stroke-width="1.35"/><path d="M12 6.8L13.45 10.05L17 10.4L14.3 12.75L15.1 16.2L12 14.35L8.9 16.2L9.7 12.75L7 10.4L10.55 10.05L12 6.8Z" fill="#fffdf2"/><defs><linearGradient id="iconCrestFill" x1="4" y1="2.2" x2="20" y2="21.8" gradientUnits="userSpaceOnUse"><stop stop-color="#f7e3a1"/><stop offset="0.52" stop-color="#b69348"/><stop offset="1" stop-color="#5d481b"/></linearGradient></defs></svg></span>`;
   const clubHtml = p.clubBadgeUrl
     ? `<img src="${escapeHtml(p.clubBadgeUrl)}" alt="${escapeHtml(p.club)}" class="fc-badge-club" loading="eager" decoding="sync" referrerpolicy="no-referrer" />`
-    : `<span class="fc-badge-club-pill">${escapeHtml(shortClub)}</span>`;
+    : p.club === 'Icons'
+      ? iconCrestSvg
+      : `<span class="fc-badge-club-pill">${escapeHtml(shortClub)}</span>`;
   return `
   <div class="${extraClass}" tabindex="0">
     <div class="fc-shield fc-shield-${escapeHtml(p.rarity)}">
@@ -107,7 +110,15 @@ export function renderHomePage(origin: string): string {
   const rawLeft = metaPool.find((p) => p.name.toLowerCase().includes('yamal')) ?? metaPool[0];
   const rawCenter =
     fc27StarsPool.find((p) => p.name.toLowerCase().includes('mbapp')) ?? fc27StarsPool[0];
-  const rawRight = metaPool.find((p) => p.name.toLowerCase().includes('salah')) ?? metaPool[1];
+  const rawRight =
+    metaPool.find((p) => {
+      const n = p.name.toLowerCase();
+      return n.includes('pele') || n.includes('pelé');
+    }) ??
+    getPoolById('fcm-icons')?.players.find((p) => {
+      const n = p.name.toLowerCase();
+      return n.includes('pele') || n.includes('pelé');
+    });
   const showcaseLeft = rawLeft
     ? {
         ...rawLeft,
@@ -128,9 +139,13 @@ export function renderHomePage(origin: string): string {
   const showcaseRight = rawRight
     ? {
         ...rawRight,
-        imageUrl: HERO_ASSETS.salahPortrait,
-        nationFlagUrl: HERO_ASSETS.salahFlag,
-        clubBadgeUrl: HERO_ASSETS.salahClub,
+        name: 'Pelé',
+        program: 'Prime Icon',
+        rarity: 'icon' as const,
+        club: 'Icons',
+        imageUrl: HERO_ASSETS.iconPortrait,
+        nationFlagUrl: HERO_ASSETS.iconFlag,
+        clubBadgeUrl: undefined,
       }
     : undefined;
   const faqs = [
