@@ -598,7 +598,7 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
       </div>
 
       {/* Main 3-Column Broadcast Arena */}
-      <main className="room-arena" data-mobile-tab={mobileTab}>
+      <main id="main-content" tabIndex={-1} className="room-arena" data-mobile-tab={mobileTab}>
         {/* Left Sidebar: My Pitch + Quick Rules */}
         <aside className="arena-panel arena-left">
           {me ? (
