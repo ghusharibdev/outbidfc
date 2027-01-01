@@ -1,7 +1,7 @@
 # OutbidFC — Complete Project & Session Master Documentation
 
 > **Document Generated:** 2027-01-01 (PKT)  
-> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `91c4dea` on `main`, auto-deployed via GitHub Actions)  
+> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `c7c2b7f`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
 > **Living Document Rule:** Read this file before starting any change in this repository. Whenever code, config, infrastructure, SEO, payments, or pending items change, update the affected lines with an inline **`[CHANGED: YYYY-MM-DD]`** marker and append a bullet to **`## 10. Living Change Log`** (see `AGENTS.md`).  
 > **Security Note:** This public repository copy intentionally omits private API keys, webhook secrets, OAuth tokens, personal emails, account/zone IDs, local user paths, and personal KYC/banking details.
 
@@ -272,7 +272,9 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `feat(hero)`: inline hero card WebP assets for unified instant paint and add card-spread hover animation `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `fix(hero)`: refine desktop card-spread resting/hover bounds so hovered cards clear headline & viewport edge strictly `[CHANGED: 2027-01-01]` |
+| `c7c2b7f` | 2027-01-01 | `fix(hero)`: tighten card-spread bounds to prevent overlap and `320px` overflow `[CHANGED: 2027-01-01]` |
+| `5ed7726` | 2027-01-01 | `feat(hero)`: inline hero card WebP assets for unified instant paint and add card-spread hover animation `[CHANGED: 2027-01-01]` |
 | `eb04705` | 2027-01-01 | `seo`: target `FC auction` and `Outbid FC` keywords, expand `WebSite.alternateName`, focus sitemap on 10 core pages `[CHANGED: 2027-01-01]` |
 | `6cc9263` | 2027-01-01 | `fix(seo)`: add multi-size `favicon.ico`, `96/192/512` PNG icons, `site.webmanifest`, and `ImageObject` logo schema `[CHANGED: 2027-01-01]` |
 | `6374325` | 2027-01-01 | `chore`: sync generated `src/worker/inline-styles.ts` (post-`91c4dea` CSS bundle) and update living guide `[CHANGED: 2027-01-01]` |
@@ -364,6 +366,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Refined desktop hero card-spread geometry (`margin: -96px`, resting `±9° / 0.81`, group hover `±20px / ±13° / 0.87`, direct pull-out `±22px / ±7° / 0.93`) so hovered cards keep a crisp dramatic hand-fan spread while strictly clearing both the `"Stage"` headline and the right viewport edge.
 - **[CHANGED: 2027-01-01]** Inlined the 3 homepage hero card images (Yamal, Mbappé, Salah + flags/crests) as compact RGBA WebP data URIs (`scripts/build-hero-assets.py` → `src/worker/hero-assets.ts`) so all hero cards paint 100% unified on frame 0 with zero external pop-in; added realistic wrist-pivot card-spread hover & individual pull-out animations (plus keyboard focus support) in `styles.css`.
 - **[CHANGED: 2027-01-01]** Live Google SERP audit confirmed `#1` for `fc mobile auction` (`/fc-mobile`) and `#1` for `ea fc 27 auction` (`/fc-27`). Optimized homepage `<title>`, `<meta name="description">`, hero subtitle, and `WebSite.alternateName` to target `FC auction` and `Outbid FC`; focused `sitemap.xml` on 10 core SEO URLs (removed `/terms`, `/privacy`, `/refund` from sitemap while keeping them `200 OK` and footer-linked).
 - **[CHANGED: 2027-01-01]** Added full Google Search favicon suite (`public/favicon.ico` 16/32/48, full-bleed `favicon-48/96/192.png`, `icon-512.png`, updated `apple-touch-icon.png`), `public/site.webmanifest`, raster-first `<link rel="icon">` order in `seo-layout.ts`, and `512×512` `ImageObject` `Organization.logo` / `publisher.logo` JSON-LD in `pages.ts` (fixes `/favicon.ico` 404 discovered via Google Search browser audit).

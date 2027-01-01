@@ -484,14 +484,14 @@ textarea:focus-visible {
   outline: none;
 }
 
-.hero-fan-left { margin-right: -86px; transform: rotate(-10deg) translateY(10px) scale(0.82); z-index: 1; opacity: 0.94; }
+.hero-fan-left { margin-right: -96px; transform: rotate(-9deg) translateY(10px) scale(0.81); z-index: 1; opacity: 0.94; }
 .hero-fan-center { transform: translateY(-6px) scale(0.95); z-index: 3; }
-.hero-fan-right { margin-left: -86px; transform: rotate(10deg) translateY(10px) scale(0.82); z-index: 2; opacity: 0.94; }
+.hero-fan-right { margin-left: -96px; transform: rotate(9deg) translateY(10px) scale(0.81); z-index: 2; opacity: 0.94; }
 
 /* Real-life fanned hand spread on hover / keyboard focus (bounded cleanly within stage) */
 .hero-fan:hover .hero-fan-left,
 .hero-fan:focus-within .hero-fan-left {
-  transform: translateX(-28px) translateY(4px) rotate(-14deg) scale(0.89);
+  transform: translateX(-20px) translateY(4px) rotate(-13deg) scale(0.87);
   opacity: 1;
   filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.52));
 }
@@ -504,7 +504,7 @@ textarea:focus-visible {
 
 .hero-fan:hover .hero-fan-right,
 .hero-fan:focus-within .hero-fan-right {
-  transform: translateX(28px) translateY(4px) rotate(14deg) scale(0.89);
+  transform: translateX(20px) translateY(4px) rotate(13deg) scale(0.87);
   opacity: 1;
   filter: drop-shadow(0 22px 32px rgba(0, 0, 0, 0.52));
 }
@@ -519,7 +519,7 @@ textarea:focus-visible {
 .hero-fan .hero-fan-left:hover,
 .hero-fan .hero-fan-left:focus-visible {
   z-index: 6;
-  transform: translateX(-34px) translateY(-14px) rotate(-7deg) scale(0.96);
+  transform: translateX(-22px) translateY(-14px) rotate(-7deg) scale(0.93);
   filter: drop-shadow(0 28px 42px rgba(56, 189, 248, 0.34));
 }
 
@@ -533,7 +533,7 @@ textarea:focus-visible {
 .hero-fan .hero-fan-right:hover,
 .hero-fan .hero-fan-right:focus-visible {
   z-index: 6;
-  transform: translateX(34px) translateY(-14px) rotate(7deg) scale(0.96);
+  transform: translateX(22px) translateY(-14px) rotate(7deg) scale(0.93);
   filter: drop-shadow(0 28px 42px rgba(16, 185, 129, 0.34));
 }
 
