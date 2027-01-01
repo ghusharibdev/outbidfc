@@ -265,7 +265,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `docs`: add living `OUTBIDFC_COMPLETE_GUIDE.md` and `AGENTS.md` update rules `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `chore`: sync generated `src/worker/inline-styles.ts` (post-`91c4dea` CSS bundle) and update living guide `[CHANGED: 2027-01-01]` |
+| `39c2fe7` | 2027-01-01 | `docs`: add living `OUTBIDFC_COMPLETE_GUIDE.md` and `AGENTS.md` update rules `[CHANGED: 2027-01-01]` |
 | `91c4dea` | 2027-01-01 | Add `main-content` skip-link landmark to live room arena |
 | `c5d7b48` | 2027-01-01 | Inline CSS for zero unstyled loads, clear `Alt-Svc` QUIC cache, add mobile retries & a11y |
 | `bd33582` | 2026-12-31 | Align `/pro` pricing cards, buttons, lists, typography, and trust strip |
@@ -353,4 +354,5 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Synced generated `src/worker/inline-styles.ts` (`49,296` bytes) so local clones stay clean and typecheck out-of-the-box; CI also regenerates it on every deploy.
 - **[CHANGED: 2027-01-01]** Published `OUTBIDFC_COMPLETE_GUIDE.md` to GitHub (scrubbed personal emails, account/zone IDs, bank details, and local machine paths for public repo safety) and added `AGENTS.md` enforcing always-read + inline `[CHANGED: YYYY-MM-DD]` updates on every change.
