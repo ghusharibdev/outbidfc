@@ -1,5 +1,6 @@
 import { getPoolById, getPoolSummaries, getPublicModeMeta } from '../data/pools';
 import { BLOG_POSTS, getBlogPost } from './blog-data';
+import { HERO_ASSETS } from './hero-assets';
 import { escapeHtml, renderPageShell } from './seo-layout';
 import type { GameMode } from '../shared/types';
 
@@ -40,14 +41,15 @@ function renderFaqList(faqs: Array<{ q: string; a: string }>): string {
 function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: string): string {
   if (p.shieldUrl) {
     return `
-  <div class="${extraClass}">
+  <div class="${extraClass}" tabindex="0">
     <div class="fc-official-shield">
-      <img src="${escapeHtml(p.shieldUrl)}" alt="${escapeHtml(p.name)} ${p.ovr} ${escapeHtml(p.position)}" class="fc-official-shield-img" loading="eager" referrerpolicy="no-referrer" />
+      <img src="${escapeHtml(p.shieldUrl)}" alt="${escapeHtml(p.name)} ${p.ovr} ${escapeHtml(p.position)}" class="fc-official-shield-img" loading="eager" decoding="sync" fetchpriority="high" referrerpolicy="no-referrer" />
     </div>
   </div>`;
   }
   const shortClub = p.club === 'Icons' ? 'ICON' : p.club.slice(0, 7).toUpperCase();
-  const isCutout = Boolean(p.imageUrl?.includes('pulse.ea.com'));
+  const isCutout =
+    Boolean(p.imageUrl?.includes('pulse.ea.com')) || Boolean(p.imageUrl?.startsWith('data:image/webp'));
   const fallbackInitials = escapeHtml(
     p.name
       .split(/\s+/)
@@ -57,7 +59,7 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
       .toUpperCase(),
   );
   const imgHtml = p.imageUrl
-    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait ${isCutout ? 'fc-shield-portrait-cutout' : 'fc-shield-portrait-photo'}" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="fc-shield-fallback" style="display:none">${fallbackInitials}</div>`
+    ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="fc-shield-portrait ${isCutout ? 'fc-shield-portrait-cutout' : 'fc-shield-portrait-photo'}" loading="eager" decoding="sync" fetchpriority="high" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="fc-shield-fallback" style="display:none">${fallbackInitials}</div>`
     : `<div class="fc-shield-fallback">${fallbackInitials}</div>`;
   const isGk = p.posGroup === 'GK';
   const labels = isGk ? ['DIV', 'HAN', 'KIC', 'REF', 'SPD', 'POS'] : ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
@@ -66,13 +68,13 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
     .map((lbl, idx) => `<div class="fc-st6"><label>${lbl}</label><span>${vals[idx]}</span></div>`)
     .join('');
   const flagHtml = p.nationFlagUrl
-    ? `<img src="${escapeHtml(p.nationFlagUrl)}" alt="${escapeHtml(p.nation)}" class="fc-badge-flag" referrerpolicy="no-referrer" />`
+    ? `<img src="${escapeHtml(p.nationFlagUrl)}" alt="${escapeHtml(p.nation)}" class="fc-badge-flag" loading="eager" decoding="sync" referrerpolicy="no-referrer" />`
     : `<span class="fc-shield-chip">${escapeHtml((p.nationCode ?? p.nation.slice(0, 3)).toUpperCase())}</span>`;
   const clubHtml = p.clubBadgeUrl
-    ? `<img src="${escapeHtml(p.clubBadgeUrl)}" alt="${escapeHtml(p.club)}" class="fc-badge-club" referrerpolicy="no-referrer" />`
+    ? `<img src="${escapeHtml(p.clubBadgeUrl)}" alt="${escapeHtml(p.club)}" class="fc-badge-club" loading="eager" decoding="sync" referrerpolicy="no-referrer" />`
     : `<span class="fc-badge-club-pill">${escapeHtml(shortClub)}</span>`;
   return `
-  <div class="${extraClass}">
+  <div class="${extraClass}" tabindex="0">
     <div class="fc-shield fc-shield-${escapeHtml(p.rarity)}">
       <div class="fc-shield-inner">
         <div class="fc-shield-shine"></div>
@@ -102,10 +104,29 @@ export function renderHomePage(origin: string): string {
   const fc27CardCount = fc27Pools.reduce((sum, p) => sum + p.playerCount, 0);
   const metaPool = getPoolById('fcm-weekly-meta')?.players ?? [];
   const fc27StarsPool = getPoolById('fc27-world-cup')?.players ?? [];
-  const showcaseLeft = metaPool.find((p) => p.name.toLowerCase().includes('yamal')) ?? metaPool[0];
-  const showcaseCenter =
+  const rawLeft = metaPool.find((p) => p.name.toLowerCase().includes('yamal')) ?? metaPool[0];
+  const rawCenter =
     fc27StarsPool.find((p) => p.name.toLowerCase().includes('mbapp')) ?? fc27StarsPool[0];
-  const showcaseRight = metaPool.find((p) => p.name.toLowerCase().includes('salah')) ?? metaPool[1];
+  const rawRight = metaPool.find((p) => p.name.toLowerCase().includes('salah')) ?? metaPool[1];
+  const showcaseLeft = rawLeft
+    ? {
+        ...rawLeft,
+        imageUrl: HERO_ASSETS.yamalPortrait,
+        nationFlagUrl: HERO_ASSETS.yamalFlag,
+        clubBadgeUrl: HERO_ASSETS.yamalClub,
+      }
+    : undefined;
+  const showcaseCenter = rawCenter
+    ? { ...rawCenter, shieldUrl: HERO_ASSETS.mbappeShield }
+    : undefined;
+  const showcaseRight = rawRight
+    ? {
+        ...rawRight,
+        imageUrl: HERO_ASSETS.salahPortrait,
+        nationFlagUrl: HERO_ASSETS.salahFlag,
+        clubBadgeUrl: HERO_ASSETS.salahClub,
+      }
+    : undefined;
   const faqs = [
     {
       q: 'Is OutbidFC free to play?',

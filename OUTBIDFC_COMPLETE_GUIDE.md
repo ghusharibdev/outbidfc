@@ -116,6 +116,7 @@ public/
   og-card.png (1200×630) & og-card.svg
   assets/ (Vite output: lobby.js, room.js, styles.css, chunks/formations-*.js)
 scripts/
+  build-hero-assets.py        # Builds compact inline WebP data URIs for hero cards [CHANGED: 2027-01-01]
   fetch-ea-cards.mjs          # Pulls real EA FC ratings, shields, cutouts, crests, flags
   fetch-portraits.mjs         # Wikimedia 330px Icon portraits helper
   import-csv.mjs              # Local CSV pool import utility
@@ -144,6 +145,7 @@ src/
   worker/
     auction-room.ts           # SQLite Durable Object game engine
     blog-data.ts              # 5 SEO blog articles
+    hero-assets.ts            # Inline RGBA WebP URIs for instant hero card paint [CHANGED: 2027-01-01]
     index.ts                  # Hono router, 301 redirects, Alt-Svc clear, Cache-Control, APIs
     inline-styles.ts          # Auto-generated full CSS bundle for zero unstyled HTML loads
     paddle-webhook.ts         # Paddle Billing v2 HMAC signature verifier
@@ -270,7 +272,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `seo`: target `FC auction` and `Outbid FC` keywords, expand `WebSite.alternateName`, focus sitemap on 10 core pages `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `feat(hero)`: inline hero card WebP assets for unified instant paint and add card-spread hover animation `[CHANGED: 2027-01-01]` |
+| `eb04705` | 2027-01-01 | `seo`: target `FC auction` and `Outbid FC` keywords, expand `WebSite.alternateName`, focus sitemap on 10 core pages `[CHANGED: 2027-01-01]` |
 | `6cc9263` | 2027-01-01 | `fix(seo)`: add multi-size `favicon.ico`, `96/192/512` PNG icons, `site.webmanifest`, and `ImageObject` logo schema `[CHANGED: 2027-01-01]` |
 | `6374325` | 2027-01-01 | `chore`: sync generated `src/worker/inline-styles.ts` (post-`91c4dea` CSS bundle) and update living guide `[CHANGED: 2027-01-01]` |
 | `39c2fe7` | 2027-01-01 | `docs`: add living `OUTBIDFC_COMPLETE_GUIDE.md` and `AGENTS.md` update rules `[CHANGED: 2027-01-01]` |
@@ -361,6 +364,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Inlined the 3 homepage hero card images (Yamal, Mbappé, Salah + flags/crests) as compact RGBA WebP data URIs (`scripts/build-hero-assets.py` → `src/worker/hero-assets.ts`) so all hero cards paint 100% unified on frame 0 with zero external pop-in; added realistic wrist-pivot card-spread hover & individual pull-out animations (plus keyboard focus support) in `styles.css`.
 - **[CHANGED: 2027-01-01]** Live Google SERP audit confirmed `#1` for `fc mobile auction` (`/fc-mobile`) and `#1` for `ea fc 27 auction` (`/fc-27`). Optimized homepage `<title>`, `<meta name="description">`, hero subtitle, and `WebSite.alternateName` to target `FC auction` and `Outbid FC`; focused `sitemap.xml` on 10 core SEO URLs (removed `/terms`, `/privacy`, `/refund` from sitemap while keeping them `200 OK` and footer-linked).
 - **[CHANGED: 2027-01-01]** Added full Google Search favicon suite (`public/favicon.ico` 16/32/48, full-bleed `favicon-48/96/192.png`, `icon-512.png`, updated `apple-touch-icon.png`), `public/site.webmanifest`, raster-first `<link rel="icon">` order in `seo-layout.ts`, and `512×512` `ImageObject` `Organization.logo` / `publisher.logo` JSON-LD in `pages.ts` (fixes `/favicon.ico` 404 discovered via Google Search browser audit).
 - **[CHANGED: 2027-01-01]** Synced generated `src/worker/inline-styles.ts` (`49,296` bytes) so local clones stay clean and typecheck out-of-the-box; CI also regenerates it on every deploy.

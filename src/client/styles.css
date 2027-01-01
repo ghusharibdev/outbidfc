@@ -428,10 +428,10 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   position: relative;
-  min-height: 360px;
-  padding: 12px 0;
+  min-height: 368px;
+  padding: 20px 12px;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .hero-showcase-glow {
@@ -442,6 +442,8 @@ textarea:focus-visible {
   background: radial-gradient(circle, rgba(245, 196, 81, 0.22), rgba(56, 189, 248, 0.14) 45%, transparent 72%);
   filter: blur(22px);
   pointer-events: none;
+  opacity: 0.85;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
 }
 
 .hero-fan {
@@ -451,6 +453,9 @@ textarea:focus-visible {
   position: relative;
   z-index: 1;
   max-width: 100%;
+  padding: 12px 24px;
+  cursor: pointer;
+  perspective: 1100px;
 }
 
 .hero-showcase .fc-shield,
@@ -466,9 +471,67 @@ textarea:focus-visible {
 .hero-showcase .fc-shield-stats-6col { padding: 0 10px; }
 .hero-showcase .fc-st6 span { font-size: 0.9rem; }
 
-.hero-fan-left { margin-right: -76px; transform: rotate(-11deg) translateY(8px) scale(0.82); z-index: 1; opacity: 0.94; }
-.hero-fan-center { transform: translateY(-8px) scale(0.96); z-index: 3; }
-.hero-fan-right { margin-left: -76px; transform: rotate(11deg) translateY(8px) scale(0.82); z-index: 2; opacity: 0.94; }
+.hero-fan-left,
+.hero-fan-center,
+.hero-fan-right {
+  transform-origin: center 88%;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), filter 0.38s ease, opacity 0.35s ease;
+  will-change: transform;
+  outline: none;
+}
+
+.hero-fan-left { margin-right: -76px; transform: rotate(-10deg) translateY(10px) scale(0.84); z-index: 1; opacity: 0.94; }
+.hero-fan-center { transform: translateY(-6px) scale(0.96); z-index: 3; }
+.hero-fan-right { margin-left: -76px; transform: rotate(10deg) translateY(10px) scale(0.84); z-index: 2; opacity: 0.94; }
+
+/* Real-life fanned hand spread on hover / keyboard focus */
+.hero-fan:hover .hero-fan-left,
+.hero-fan:focus-within .hero-fan-left {
+  transform: translateX(-52px) translateY(4px) rotate(-17deg) scale(0.93);
+  opacity: 1;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.55));
+}
+
+.hero-fan:hover .hero-fan-center,
+.hero-fan:focus-within .hero-fan-center {
+  transform: translateY(-20px) scale(1.03);
+  filter: drop-shadow(0 28px 44px rgba(245, 196, 81, 0.28));
+}
+
+.hero-fan:hover .hero-fan-right,
+.hero-fan:focus-within .hero-fan-right {
+  transform: translateX(52px) translateY(4px) rotate(17deg) scale(0.93);
+  opacity: 1;
+  filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.55));
+}
+
+.hero-showcase:has(.hero-fan:hover) .hero-showcase-glow,
+.hero-showcase:has(.hero-fan:focus-within) .hero-showcase-glow {
+  transform: scale(1.16);
+  opacity: 1;
+}
+
+/* Pull-out lift when directly hovering / focusing an individual card */
+.hero-fan .hero-fan-left:hover,
+.hero-fan .hero-fan-left:focus-visible {
+  z-index: 6;
+  transform: translateX(-64px) translateY(-16px) rotate(-8deg) scale(1.02);
+  filter: drop-shadow(0 30px 46px rgba(56, 189, 248, 0.34));
+}
+
+.hero-fan .hero-fan-center:hover,
+.hero-fan .hero-fan-center:focus-visible {
+  z-index: 6;
+  transform: translateY(-28px) scale(1.06);
+  filter: drop-shadow(0 32px 50px rgba(245, 196, 81, 0.36));
+}
+
+.hero-fan .hero-fan-right:hover,
+.hero-fan .hero-fan-right:focus-visible {
+  z-index: 6;
+  transform: translateX(64px) translateY(-16px) rotate(8deg) scale(1.02);
+  filter: drop-shadow(0 30px 46px rgba(16, 185, 129, 0.34));
+}
 
 @media (max-width: 1024px) {
   .hero-showcase { min-height: 300px; }
@@ -488,6 +551,14 @@ textarea:focus-visible {
   .hero-showcase .fc-badge-club { width: 16px; height: 16px; }
   .hero-fan-left { margin-right: -66px; }
   .hero-fan-right { margin-left: -66px; }
+  .hero-fan:hover .hero-fan-left,
+  .hero-fan:focus-within .hero-fan-left { transform: translateX(-36px) translateY(4px) rotate(-15deg) scale(0.9); }
+  .hero-fan:hover .hero-fan-right,
+  .hero-fan:focus-within .hero-fan-right { transform: translateX(36px) translateY(4px) rotate(15deg) scale(0.9); }
+  .hero-fan .hero-fan-left:hover,
+  .hero-fan .hero-fan-left:focus-visible { transform: translateX(-44px) translateY(-12px) rotate(-8deg) scale(0.99); }
+  .hero-fan .hero-fan-right:hover,
+  .hero-fan .hero-fan-right:focus-visible { transform: translateX(44px) translateY(-12px) rotate(8deg) scale(0.99); }
 }
 
 @media (max-width: 640px) {
@@ -518,6 +589,16 @@ textarea:focus-visible {
   .hero-fan-left { margin-right: -54px; transform: rotate(-8deg) translateY(6px) scale(0.84); }
   .hero-fan-center { transform: translateY(-4px) scale(0.96); }
   .hero-fan-right { margin-left: -54px; transform: rotate(8deg) translateY(6px) scale(0.84); }
+  .hero-fan:hover .hero-fan-left,
+  .hero-fan:focus-within .hero-fan-left { transform: translateX(-22px) translateY(2px) rotate(-13deg) scale(0.89); }
+  .hero-fan:hover .hero-fan-center,
+  .hero-fan:focus-within .hero-fan-center { transform: translateY(-12px) scale(1.01); }
+  .hero-fan:hover .hero-fan-right,
+  .hero-fan:focus-within .hero-fan-right { transform: translateX(22px) translateY(2px) rotate(13deg) scale(0.89); }
+  .hero-fan .hero-fan-left:hover,
+  .hero-fan .hero-fan-left:focus-visible { transform: translateX(-26px) translateY(-8px) rotate(-7deg) scale(0.95); }
+  .hero-fan .hero-fan-right:hover,
+  .hero-fan .hero-fan-right:focus-visible { transform: translateX(26px) translateY(-8px) rotate(7deg) scale(0.95); }
   .hero-modes-strip { margin-top: 24px; }
   .surface-card { padding: 16px; }
   .article-shell { padding: 18px 16px; }
@@ -563,6 +644,14 @@ textarea:focus-visible {
   .hero-fan-left { margin-right: -46px; transform: rotate(-7deg) translateY(6px) scale(0.82); }
   .hero-fan-center { transform: translateY(-3px) scale(0.95); }
   .hero-fan-right { margin-left: -46px; transform: rotate(7deg) translateY(6px) scale(0.82); }
+  .hero-fan:hover .hero-fan-left,
+  .hero-fan:focus-within .hero-fan-left { transform: translateX(-14px) translateY(2px) rotate(-11deg) scale(0.86); }
+  .hero-fan:hover .hero-fan-right,
+  .hero-fan:focus-within .hero-fan-right { transform: translateX(14px) translateY(2px) rotate(11deg) scale(0.86); }
+  .hero-fan .hero-fan-left:hover,
+  .hero-fan .hero-fan-left:focus-visible { transform: translateX(-16px) translateY(-6px) rotate(-6deg) scale(0.92); }
+  .hero-fan .hero-fan-right:hover,
+  .hero-fan .hero-fan-right:focus-visible { transform: translateX(16px) translateY(-6px) rotate(6deg) scale(0.92); }
 }
 
 .hero-modes-strip {
