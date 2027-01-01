@@ -1,0 +1,356 @@
+# OutbidFC — Complete Project & Session Master Documentation
+
+> **Document Generated:** 2027-01-01 (PKT)  
+> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `91c4dea` on `main`, auto-deployed via GitHub Actions)  
+> **Living Document Rule:** Read this file before starting any change in this repository. Whenever code, config, infrastructure, SEO, payments, or pending items change, update the affected lines with an inline **`[CHANGED: YYYY-MM-DD]`** marker and append a bullet to **`## 10. Living Change Log`** (see `AGENTS.md`).  
+> **Security Note:** This public repository copy intentionally omits private API keys, webhook secrets, OAuth tokens, personal emails, account/zone IDs, local user paths, and personal KYC/banking details.
+
+---
+
+## 1. Executive Summary & Live Links
+
+**OutbidFC** is a real-time multiplayer football player auction web application serving both **FC Mobile Season 27** (`/fc-mobile`) and **EA FC 27** (`/fc-27`) from a single SEO-friendly commercial domain. Players and creators can spin up live auction rooms in seconds with zero login, real EA FC card ratings/cutouts, mystery position cards, `+15%` steal windows, toggleable chaos events, smart AI bots, a `16:9` OBS Clean Mode, and automatic round-robin league simulation.
+
+| Item | Value |
+|---|---|
+| **Brand Name** | OutbidFC |
+| **Live Production URL** | `https://outbidfc.app` (`http://` and `www.` 301-redirect to apex HTTPS) |
+| **GitHub Repository** | `https://github.com/ghusharibdev/outbidfc` (`main` branch, public) |
+| **Public Support Email** | `support@outbidfc.app` (Cloudflare Email Routing → owner forwarding inbox configured in Dashboard, Verified & Active) `[CHANGED: 2027-01-01]` |
+| **Main App Workspace** | `<repo-root>` (`outbidfc`) `[CHANGED: 2027-01-01]` |
+| **Remotion Promo Workspace** | `<promo-studio-dir>` (`outbidfc-promos`) `[CHANGED: 2027-01-01]` |
+| **Cloudflare Account / Zone IDs** | Configured in Cloudflare Dashboard & GitHub Secrets (omitted from public repo) `[CHANGED: 2027-01-01]` |
+| **Nameservers** | `rocky.ns.cloudflare.com`, `meera.ns.cloudflare.com` |
+| **Core Stack** | Cloudflare Workers · SQLite Durable Objects (`AuctionRoom`) · Hono SSR · React 19 · Vite 6 · Tailwind CSS v4 · TypeScript · Vitest (19/19 tests) · GitHub Actions CI/CD · Paddle Billing v2 · Remotion 4 + FFmpeg |
+
+---
+
+## 2. Origin Idea, Market Research & Strategy Decisions
+
+### Market Gap Found
+- Live browser multiplayer football auction systems exist sporadically for console EA FC creators, **with no modern, free, mobile-responsive platform built for FC Mobile Season 27** (which updates weekly every Thursday at `01:00 UTC` / `06:00 AM PKT`).
+- Combining **both** modes under one roof closes the FC Mobile gap while also offering an upgraded experience for EA FC 27 leagues and streamers.
+
+### Strategic Decisions Locked In
+1. **Single Dual-Route Site vs. Two Separate Sites:** Built **one** SEO-friendly site with dedicated routes (`/fc-mobile` and `/fc-27`) to consolidate domain authority, backlinks, sitemap indexing, and maintenance.
+2. **Pure Commercial Branding:** Zero third-party creator/competitor names, zero personal handles in the domain or public UI, zero `"Updated on YYYY-MM-DD"` badges on public cards, and zero internal stack/infrastructure labels (`GitHub Actions`, `Cloudflare Workers`, `Durable Objects`, `localStorage`, `PKT`) exposed in public HTML. `[CHANGED: 2027-01-01]`
+3. **Typography:** Modern commercial fonts only — **`Outfit`** (brand & headings), **`Plus Jakarta Sans`** (body/UI), **`Barlow Condensed`** (ratings, budgets, countdowns, promo display hooks). Zero monospace fonts.
+4. **Hybrid Monetization Model:**
+   - **Community Free (`$0 / forever`):** Unlimited live rooms (up to 8 managers), both FC Mobile & EA FC 27 modes, Mystery Cards, Steal Windows, Chaos Events, `0–3` AI Bots, custom CSV/JSON pool importer, OBS Clean Mode (subtle watermark).
+   - **Creator Pro (`$9 / month`):** Remove OutbidFC watermark in OBS Mode, custom channel name & brand accent, unlimited saved pools & rule presets, high-res summary & thumbnail export, priority Thursday promo pack updates.
+   - **Custom Event Setup (`$49 one-time`):** Custom theme & tournament header, pre-loaded league roster & ratings JSON, sponsor logo placement on OBS stage, dedicated setup walkthrough.
+5. **100% Free MVP Infrastructure:** Built and hosted on free tiers (Cloudflare Workers/DO Free, GitHub Actions Free, Name.com 1-year free `.app` domain via GitHub Student Developer Pack, Cloudflare Email Routing Free).
+
+---
+
+## 3. Full Feature Breakdown & Architecture
+
+### A. Real EA FC Player Card Data (`256` Total Cards Across 6 Pools)
+Pulled via `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) from EA's public ratings API (`https://drop-api.ea.com/rating/ea-sports-fc`) with real ratings, official `shieldUrl`, transparent cutout `avatarUrl`, `clubBadgeUrl`, `nationFlagUrl`, and accurate 6 face stats (including Goalkeeper `DIV / HAN / KIC / REF / SPD / POS`, correctly mapping EA's `stats.def.value` to GK `SPD`). Icons retain verified `330px` Wikimedia portraits and `flagcdn.com` flags.
+
+| Mode | File | Pools (`id: count`) | Total | OVR Range |
+|---|---|---|---:|---|
+| **FC Mobile S27** | `src/data/json/fc-mobile.json` | `fcm-weekly-meta` (48), `fcm-icons` (36), `fcm-base-rising` (44) | **128** | `108–124` |
+| **EA FC 27** | `src/data/json/fc27.json` | `fc27-world-cup` (48), `fc27-ucl` (44), `fc27-icons` (36) | **128** | `86–95` |
+
+- Public API responses strip internal metadata (`updatedAt`, `sourceNote`, `resetSchedule`) via `getPublicModeMeta` and `summarizePool` in `src/data/pools.ts`.
+- Players can also paste/import custom **CSV or JSON** pools right in the lobby (`POST /api/pools/validate`).
+
+### B. Real-Time Multiplayer Auction Engine (`src/worker/auction-room.ts`)
+- Backed by a **Cloudflare SQLite Durable Object** (`AuctionRoom`) keyed by a 6-character room code (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`).
+- **Phases:** `lobby` → `bidding` (anti-snipe timer + `serverTime` clock-offset sync) → `steal` (`6.5s` hijack window at `+15%`, `1–3` steal tokens) → `reveal` → `event` (Chaos Events) → `paused` → `finished`.
+- **Toggleable Chaos Events:** Transfer Bans, `-15%` Budget Cuts, Sponsor Cash hikes, Luxury Tax Audits, `2×` Double Value Lots, and Flash Blitz payouts — configurable frequency (`low` / `medium` / `high`) and individual ON/OFF switches.
+- **Mystery Position Cards:** Hide player identity/OVR behind a Mystery Shield (position only) until gavel drop or steal hijack.
+- **Smart AI Bot Managers (`0–3`):** Lets solo players run full auctions immediately.
+- **Formations & Squad Pitch Board:** `4-3-3`, `4-4-2`, `4-2-3-1`, `3-5-2` with live reserve floor & max safe bid guardrails.
+- **Deal / Overpay Gauge:** Compares live bid against estimated value (`Bargain Steal`, `Great Value`, `Overpay`, `Huge Overpay`).
+- **Auto Tournament Simulation:** Instant round-robin league table with Champion banner, Best Bargain, Biggest Overpay, match results, and copyable summary.
+- **OBS Clean Mode (`?obs=1`):** One-click `16:9` broadcast layout with subtle watermark (removable in Creator Pro), channel tag input, and Web Audio sound cues (`src/client/audio.ts`).
+- **Fast SSR Room Joining:** `GET /room/:code` fetches room state server-side and embeds `#initial-room-data` (or returns instant `404` for invalid rooms), adds `<link rel="modulepreload">`, hands off newly created rooms via `sessionStorage`, connects WebSocket immediately without a serial `/state` waterfall, reconnects in `650ms`, and uses `broadcastState(excludeWs)` to prevent duplicate join echoes. Measured live: HTML `~219ms`, WS open `~242ms`, authenticated `welcome` `~467ms`.
+
+### C. Routes & API Inventory
+
+**SSR HTML & SEO Routes:**
+- `/` — Landing page with hero fanned FC cards, feature overview, FAQs, and `WebSite` + `Organization` JSON-LD
+- `/fc-mobile` — FC Mobile Season 27 lobby & room creator
+- `/fc-27` — EA FC 27 lobby & room creator (official shields, UCL Live, Icons)
+- `/room/:code` — Live multiplayer auction arena (mobile tabs: `Stage`, `My Pitch`, `Rivals`; desktop 3-column; `?obs=1` mode)
+- `/blog` — Strategy Guides index (5 published SEO articles):
+  1. `/blog/how-to-host-fc-mobile-player-auction`
+  2. `/blog/fc-27-live-auction-rules-guide`
+  3. `/blog/fc-mobile-thursday-reset-weekly-cards`
+  4. `/blog/football-auction-budget-and-steal-strategy`
+  5. `/blog/obs-overlay-guide-for-fc-creators`
+- `/pro` — Pricing & Paddle Billing v2 checkout page (Community `$0`, Creator Pro `$9/mo`, Custom Event Setup `$49`)
+- `/pro/success` — Post-checkout confirmation page
+- `/terms`, `/privacy`, `/refund` — Paddle-compliant legal pages
+- `/sitemap.xml` (13 URLs), `/robots.txt`, `/llms.txt`, `/a8f4c2e91b7d406e8c3a5f29d1e07b42.txt` (IndexNow verification key)
+
+**JSON & WebSocket API Routes:**
+- `GET /api/health` — Service health check
+- `GET /api/pools` & `GET /api/pools/:mode` — Public pool metadata & player lists
+- `POST /api/pools/validate` — Custom CSV/JSON validation
+- `POST /api/rooms` — Create Durable Object room (with collision retry)
+- `GET /api/rooms/:code/state` — Room snapshot JSON (`no-store`)
+- `GET /api/rooms/:code/ws` — Real-time WebSocket upgrade
+- `POST /api/webhooks/paddle` — Signed Paddle Billing v2 webhook receiver (`256 KB` cap + HMAC verification via `src/worker/paddle-webhook.ts`)
+
+### D. Repository File Trees
+
+**Main App (`<repo-root>`):**
+```text
+.github/workflows/
+  deploy.yml                  # CI/CD: build:client -> typecheck -> sync:pools -> test -> deploy
+  weekly-data-sync.yml        # Thu 01:30 UTC (06:30 AM PKT) cron sync
+public/
+  _headers                    # Asset cache policies (immutable chunks, SWR assets)
+  a8f4c2e91b7d406e8c3a5f29d1e07b42.txt
+  apple-touch-icon.png
+  favicon-48.png
+  favicon.svg
+  og-card.png (1200×630) & og-card.svg
+  assets/ (Vite output: lobby.js, room.js, styles.css, chunks/formations-*.js)
+scripts/
+  fetch-ea-cards.mjs          # Pulls real EA FC ratings, shields, cutouts, crests, flags
+  fetch-portraits.mjs         # Wikimedia 330px Icon portraits helper
+  import-csv.mjs              # Local CSV pool import utility
+  inline-css.mjs              # Inlines public/assets/styles.css into src/worker/inline-styles.ts
+  sources.json                # Permitted open JSON feed registry
+  sync-pools.mjs              # Validates schemas & syncs enabled feeds
+src/
+  client/
+    audio.ts                  # Web Audio auction SFX (bid, sold, steal, chaos, tick)
+    lobby.tsx                 # Room creator / join / custom CSV importer + fetchWithRetry
+    room.tsx                  # Live room UI + WS reconnect/retry banner + mobile tabs
+    styles.css                # Dark broadcast UI, FC shield geometry, WCAG AA/AAA contrast, a11y
+    components/
+      PitchBoard.tsx          # Tactical formation pitch board
+      PlayerCard.tsx          # FC shield & Mystery card renderer
+  data/
+    fc-mobile-pools.ts
+    fc27-pools.ts
+    pools.ts
+    json/fc-mobile.json       # 128 cards
+    json/fc27.json            # 128 cards
+  shared/
+    config.ts                 # Chaos defaults, presets, CSV/JSON parser
+    formations.ts             # Formations, reserve/max-bid math, deal labels
+    types.ts                  # Shared TypeScript interfaces
+  worker/
+    auction-room.ts           # SQLite Durable Object game engine
+    blog-data.ts              # 5 SEO blog articles
+    index.ts                  # Hono router, 301 redirects, Alt-Svc clear, Cache-Control, APIs
+    inline-styles.ts          # Auto-generated full CSS bundle for zero unstyled HTML loads
+    paddle-webhook.ts         # Paddle Billing v2 HMAC signature verifier
+    pages.ts                  # All SSR HTML page templates
+    seo-layout.ts             # HTML shell, meta/OG/JSON-LD, inline CSS, non-blocking fonts, skip-link
+tests/
+  auction-logic.test.ts       # 19 passing unit tests (Vitest)
+AGENTS.md                     # Always-on rule to read & update this guide on every change [CHANGED: 2027-01-01]
+OUTBIDFC_COMPLETE_GUIDE.md    # Living master documentation (this file) [CHANGED: 2027-01-01]
+wrangler.jsonc                # Worker bindings, observability, public env vars
+package.json
+vite.config.ts
+```
+
+**Remotion Promo Studio (`<promo-studio-dir>`):**
+```text
+generate_audio.py             # Synthesizes 128 BPM stereo sports-promo BGM + 8 broadcast SFX
+mix_final_audio.py            # Pre-mixes ducked BGM + Puck VO + SFX into master WAVs
+public/
+  screens/                    # 15 scrollbar-free 2× Lanczos upscaled live screenshots
+  sfx/                        # 8 broadcast SFX WAVs (impact, whoosh, riser, tick, bid, gavel, steal, pop)
+  voice-9x16.wav & voice-16x9.wav   # Google AI Studio gemini-3.8-flash-tts "Puck" voiceovers
+  bgm-9x16-master.wav & bgm-16x9-master.wav
+  master-9x16.wav & master-16x9.wav
+src/
+  Root.tsx                    # Loads Outfit, Plus Jakarta Sans, Barlow Condensed + 2 compositions
+  Shorts9x16.tsx              # 1080×1920, 30fps, 1806f (60.20s)
+  Promo16x9.tsx               # 1920×1080, 30fps, 2688f (89.60s)
+  components/
+    BrandElements.tsx         # BrandLogoRow, EyebrowTag, SlamHeadline, MarkerWord, SubCopy, FeatureBadge, CtaButton
+    BroadcastGraphics.tsx     # ShockwaveBurst, FlashCut, StealTimerWidget, AnimatedBidCounter, FloatingStatChip
+    Infographics.tsx          # 8 animated SVG/flexbox broadcast infographics
+    LaptopMockup.tsx          # Exact-ratio MacBook Pro anodized frame (2022×1152 screen)
+    PhoneMockup.tsx           # Exact-ratio Titanium iPhone frame w/ side buttons (910×2048 screen)
+    StadiumBackdrop.tsx       # Beat-reactive night stadium + full-bleed SVG pitch blueprint & radar sweep
+remotion.config.ts            # Lossless PNG intermediate frame format
+```
+
+---
+
+## 4. Infrastructure, Domain, Cloudflare, SEO & Mobile Reliability
+
+### Domain & DNS
+- **Domain:** `outbidfc.app` acquired free for 1 year on **Name.com** via the **GitHub Student Developer Pack**.
+- **Auto-renewal / subscription:** Cancelled so there is no surprise charge at year end.
+- **DNS Delegated to Cloudflare:** `rocky.ns.cloudflare.com`, `meera.ns.cloudflare.com`.
+- **Records Active:** Proxied `A`/`AAAA` (`104.21.79.24`, `172.67.168.182`) for apex and `www`, Cloudflare Email Routing (`3 MX` + `2 TXT` locked), and Google verification `TXT` (`google-site-verification=VxbhZhoyExuGD4YNHJCS0CZoc-f5nbDoCr4La8FyGGk`).
+
+### Cloudflare Network & TLS Hardening (Fixed Mobile Connection Errors)
+Diagnosed intermittent mobile `"connection error"` drops caused by Cloudflare advertising `alpn=h3,h2` (`UDP/443` QUIC drops on Pakistani mobile ISPs/CGNAT). Fixed in Cloudflare Dashboard (`Speed → Optimization` & `SSL/TLS → Edge Certificates`):
+- **HTTP/3 (with QUIC):** `ON` → **`OFF`** (verified live DNS Type 65 now returns **`alpn=h2`** only; zero `alt-svc: h3` header).
+- **0-RTT Connection Resumption:** **`OFF`**.
+- **WebSockets:** **`ON`**.
+- **IPv6 Compatibility:** **`ON`** (locked by Cloudflare).
+- **Always Use HTTPS:** `OFF` → **`ON`**.
+- **Minimum TLS Version:** `TLS 1.0` → **`TLS 1.2`**.
+- **Email Routing:** `support@outbidfc.app` → owner forwarding inbox (**Verified & Active**). `[CHANGED: 2027-01-01]`
+
+### Mobile Reliability, Zero Unstyled Loads & Accessibility
+- **Zero "Only HTML" Loads:** Compiled CSS (`49,013` bytes raw / `~10.8 KB` gzip) is inlined directly into `<style id="outbidfc-styles">` inside every SSR HTML page via `scripts/inline-css.mjs` — styles render on packet 1 with zero CSS subrequest dependency.
+- **Non-Blocking Fonts:** Google Fonts use `media="print" onload="this.media='all'"` with a `<noscript>` fallback.
+- **Caching Headers:**
+  - HTML marketing pages: `Cache-Control: public, max-age=60, stale-while-revalidate=300`
+  - Live rooms & APIs (`/room/*`, `/api/*`): `Cache-Control: no-store`
+  - Static assets (`/assets/*`): `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`
+  - Hashed chunks (`/assets/chunks/*`): `Cache-Control: public, max-age=31536000, immutable`
+  - Worker also sets `Alt-Svc: clear` (note: Cloudflare edge omits `alt-svc` automatically now that HTTP/3 is OFF).
+- **Resilience:** `fetchWithRetry` (2 retries on network/5xx) in `lobby.tsx`; `online` and `visibilitychange` instant WebSocket reconnect + `"Reconnecting to live room…"` banner with **Retry now** button in `room.tsx`.
+- **Responsive & WCAG AA/AAA Accessibility:**
+  - Tested zero horizontal overflow across `320×667`, `390×844`, `768×1024`, and `1280×720` on `/`, `/fc-mobile`, `/pro`, and live rooms.
+  - Widened `.fc-shield` lower `clip-path` sidewalls (`72%` → `80%`) and Mystery Card stats margin so player names/stats never clip or overflow.
+  - Aligned `/pro` pricing cards to exact pixel baselines (`48px` CTAs, `11px` bullet gaps, centered Paddle trust strip).
+  - High-contrast tokens (`--text-muted: #b4c3d8`, `--text-dim: #94a3b8`, `.btn-steal` white on `#e11d48→#be123c`, underlined `#7dd3fc` prose links, `:focus-visible` cyan outlines).
+  - `viewport-fit=cover`, safe-area insets (`env(safe-area-inset-*)`), `touch-action: manipulation`, `44px` coarse-pointer tap targets, `.skip-link` + single `<main id="main-content">` landmark on every page including `/room/:code`, `aria-current="page"`, and `@media (prefers-reduced-motion: reduce)`.
+- **Live Verification:** `15/15` rapid `curl.exe` fetches across `/`, `/fc-mobile`, `/fc-27`, `/pro`, and `/assets/lobby.js` returned `200`; live browser checks showed zero console/network errors and active `● Live` WebSocket room connections in `~2.0s`.
+
+### SEO & Search Indexing
+- Canonical `301` redirects, `1200×630` `og-card.png`, `favicon-48.png`, `apple-touch-icon.png`, `WebSite` + `Organization` JSON-LD, `/llms.txt`, `/robots.txt`, `/sitemap.xml` (`13` URLs).
+- **Google Search Console:** Domain property `outbidfc.app` **Verified**; `sitemap.xml` **Success** (`13` discovered pages).
+- **Bing Webmaster Tools:** Imported & verified `https://outbidfc.app/`; `sitemap.xml` submitted (`Processing`, 0 errors); 5 core URLs (`/`, `/fc-mobile`, `/fc-27`, `/blog`, `/pro`) submitted.
+- **IndexNow:** Key hosted at `/a8f4c2e91b7d406e8c3a5f29d1e07b42.txt`; all `13` sitemap URLs submitted (`HTTP 202`).
+
+---
+
+## 5. Payments & Monetization (Paddle Billing v2)
+
+- **Public Env Config (`wrangler.jsonc`):**
+  - `PADDLE_ENV`: `"production"`
+  - `PADDLE_CLIENT_TOKEN`: configured in `wrangler.jsonc` (public client-side token)
+  - `PADDLE_PRO_PRICE_ID`: `pri_01mb67hzw0fmwf3p0fc5nswrz8` (`$9 / month`)
+  - `PADDLE_SETUP_PRICE_ID`: `pri_01mb67kc66xrz33r4hz7qp71m3` (`$49 one-time`)
+  - `SUPPORT_EMAIL`: `support@outbidfc.app`
+- **Webhook Endpoint:** `POST /api/webhooks/paddle` with `Paddle-Signature` HMAC verification (`src/worker/paddle-webhook.ts`).
+- **Compliance Pages:** `/pro`, `/pro/success`, `/terms`, `/privacy`, `/refund` with full Paddle Merchant of Record disclosure.
+- **Pakistan Payout Research (Non-Payoneer):** `[CHANGED: 2027-01-01]`
+  - Paddle's only non-Payoneer payout method for Pakistan is **Wire Transfer (USD)** (`PKR` is not listed as a payout currency).
+  - Avoid EMI wallets for direct international SWIFT wires (incoming direct wires tend to bounce).
+  - A **USD Wire Transfer to a Pakistani savings/current bank account whose title matches exact CNIC legal name** works (converted to PKR by the receiving bank, subject to standard bank remittance/KYC verification).
+
+---
+
+## 6. Promotional Videos (`outbidfc-promos`)
+
+Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live site (including the fixed `/pro` page), Google AI Studio `gemini-3.8-flash-tts` **`Puck`** voiceovers, a custom **128 BPM** sidechain-ducked electronic sports soundtrack, and 8 synthesized broadcast SFX pre-mixed into single mastered stereo WAV tracks.
+
+### Final Rendered Artifacts
+| Deliverable | Path | Specs |
+|---|---|---|
+| **9:16 Vertical Promo** | `<artifacts-dir>/outbidfc-promo-9x16.mp4` | `1080×1920`, `30fps`, `60.20s`, `20.43 MB`, H.264 + AAC `48 kHz` stereo, `-15.3 dB` mean / `-0.7 dB` peak |
+| **16:9 Widescreen Trailer** | `<artifacts-dir>/outbidfc-promo-16x9.mp4` | `1920×1080`, `30fps`, `89.60s`, `28.26 MB`, H.264 + AAC `48 kHz` stereo, `-15.7 dB` mean / `-0.7 dB` peak |
+| **Walkthrough Gallery** | `<artifacts-dir>/outbidfc_promo_walkthrough.md` | 9 desktop + 6 mobile live walkthrough frames |
+
+### Key Video Polish Completed (Final v3)
+- Removed persistent header (`OUTBIDFC | LIVE ARENA`) and bottom ticker/progress bar as requested.
+- Removed floating URL pill above laptop lid and switched Remotion intermediates to lossless PNG.
+- Built pixel-locked Titanium iPhone (`910×2048`) and MacBook Pro (`2022×1152`) mockups with zero cropping or scrollbars.
+- Replaced invisible CSS perspective grid with a full-bleed SVG tactical pitch blueprint + rotating radar sweep + pulsing 4-3-3 dots.
+- Fixed optical vertical/horizontal text centering inside every badge, chip, button, and SVG countdown ring (`textAnchor="middle" dominantBaseline="central"`).
+- Added 8 animated SVG/flexbox broadcast infographics (`SpreadsheetCrashGraphic`, `DualModeCompareCard`, `SpeedSetupFlow`, `PlayerStatBarsCard`, `ChaosEventGrid`, `SyncPulseBridge`, `LeagueStandingsCard`, `FinaleMetricStrip`).
+
+---
+
+## 7. Complete Git Commit History
+
+| SHA | Date | Summary |
+|---|---|---|
+| *(current)* | 2027-01-01 | `docs`: add living `OUTBIDFC_COMPLETE_GUIDE.md` and `AGENTS.md` update rules `[CHANGED: 2027-01-01]` |
+| `91c4dea` | 2027-01-01 | Add `main-content` skip-link landmark to live room arena |
+| `c5d7b48` | 2027-01-01 | Inline CSS for zero unstyled loads, clear `Alt-Svc` QUIC cache, add mobile retries & a11y |
+| `bd33582` | 2026-12-31 | Align `/pro` pricing cards, buttons, lists, typography, and trust strip |
+| `54f9449` | 2026-12-31 | Fix card text overflow with wider shield geometry and speed up room joining via SSR hydration |
+| `a6d080a` | 2026-12-31 | SEO overhaul: 301 canonical redirects, PNG `og:card` & favicons, `WebSite`/`Org` schema, `llms.txt`, IndexNow |
+| `569728b` | 2026-12-31 | Keep Mystery Card 6-col stats above bottom shield bevel on all screens |
+| `9ebc860` | 2026-12-31 | Improve WCAG AA/AAA color contrast across texts, buttons, links, inputs, and cards |
+| `ef9b850` | 2026-12-31 | Fix responsive layout, hero card scaling, nav, pricing, lobby, and room alignment across all screen sizes |
+| `b12754c` | 2026-12-31 | Use real EA FC ratings/cards/assets, remove Updated dates, scrub internal details |
+| `5fa04c0` | 2026-12-31 | `feat(payments)`: integrate Paddle Billing v2 live checkout, webhook verifier & legal pages |
+| `87352f0` | 2026-12-31 | `fix`: deep audit — engine bugs, Room Not Found/404, guards, match results, 100% portraits |
+| `c8fd955` | 2026-12-31 | `feat(ui)`: full responsive mobile, tablet, and desktop overhaul |
+| `5fa3e7b` | 2026-12-31 | `fix(cards)`: use valid 330px Wikimedia portrait URLs and SSR image fallback |
+| `950dff6` | 2026-12-31 | `feat`: commercial polish — FC shield cards with real portraits, modern fonts, clean brand |
+| `f685371` | 2026-12-31 | `fix(ci)`: remove invalid secrets reference in step `if` condition |
+| `ad0369c` | 2026-12-31 | `chore(payments)`: update Pakistan payment options to Paddle & Safepay |
+| `6ccea7b` | 2026-12-31 | `fix`: sync countdown with `serverTime`, isolate mobile room tabs, and scope watermark to OBS mode |
+| `a658705` | 2026-12-31 | `feat`: OutbidFC MVP — dual-route FC Mobile & FC 27 live auction platform |
+
+---
+
+## 8. What We DIDN'T Do Yet / Pending Items & Known Limitations
+
+| Area | Status | What's Left / Limitation |
+|---|---|---|
+| **Paddle Live Checkout & Payouts** | Deferred by owner | 1) Complete Paddle KYC verification. 2) Add USD Wire Transfer payout bank account whose title matches exact CNIC legal name. 3) Get `https://outbidfc.app` approved under Paddle Website Approval (until then, live checkout buttons return `HTTP 403`). 4) Register webhook URL `https://outbidfc.app/api/webhooks/paddle` in Paddle and set secret via `npx wrangler secret put PADDLE_WEBHOOK_SECRET`. `[CHANGED: 2027-01-01]` |
+| **Creator Pro Entitlement Backend** | Not built yet | `POST /api/webhooks/paddle` verifies and logs webhook events, but there is **no** KV/D1 license-key or account entitlement system yet to automatically unlock OBS watermark removal or cloud-saved presets inside `/room/:code`. |
+| **Cloudflare ECH Toggle** | Platform limitation (Free plan) | `HTTP/3 (QUIC)` is **OFF** (`alpn=h2` only), which fixes the major mobile drop cause. Cloudflare Free plan hides the `Encrypted Client Hello (ECH)` toggle, so `ech=` still appears in DNS Type 65. Only upgrade/ACM/API override could toggle ECH if a specific ISP still resets ECH TLS handshakes. |
+| **GSC Individual "Request Indexing"** | Hit CAPTCHA | We never bypass CAPTCHAs. Domain property + `sitemap.xml` (13 pages) are already verified & accepted; optionally click "Request Indexing" manually in Google Search Console for top URLs (`/`, `/fc-mobile`, `/fc-27`, `/pro`). |
+| **Automated Weekly EA Card Refresh** | Partially wired | Dead `FC-Mobile-Team-Selector` GitHub feed was disabled in `scripts/sources.json`. `weekly-data-sync.yml` runs `npm run sync:pools` (schema validation/open feeds). `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) currently runs manually — can be wired into the Thursday cron later if desired. |
+| **Analytics & Error Tracking** | Not installed | No Cloudflare Web Analytics / GA4 / Sentry added yet. Cloudflare Workers Observability (logs & traces at `100%` sampling) **is** enabled in `wrangler.jsonc`. |
+| **Domain Renewal Reminder** | Free for 1 year | Name.com `.app` free year via GitHub Student Pack has auto-renewal cancelled — remember to renew or migrate before expiration in ~12 months if keeping the domain. |
+| **Promo Video Uploading** | Ready to post | Both final MP4s are rendered and verified; uploading to YouTube Shorts, Instagram Reels, TikTok, and YouTube is left to the user. |
+| **Public Living Doc** | Tracked on GitHub | `OUTBIDFC_COMPLETE_GUIDE.md` is now sanitized and committed to `main` alongside `AGENTS.md` so future edits read and update it automatically. `[CHANGED: 2027-01-01]` |
+
+---
+
+## 9. Quick Operational Runbook (PowerShell)
+
+### Main Web App (`<repo-root>`)
+```powershell
+Set-Location '<repo-root>'
+
+# Build client bundles + regenerate src/worker/inline-styles.ts
+npm run build:client
+
+# Typecheck, run 19 unit tests, and validate Worker bundle
+npm run typecheck; npm test; npx wrangler deploy --dry-run
+
+# Local dev server
+npm run dev
+
+# Refresh real EA FC card ratings & assets manually
+npm run fetch:ea-cards; npm run sync:pools
+
+# Set Paddle webhook secret once webhook is created in Paddle Dashboard
+npx wrangler secret put PADDLE_WEBHOOK_SECRET
+
+# Push to main to auto-deploy via GitHub Actions
+git push origin main
+```
+
+### Check GitHub Actions & Live Health
+```powershell
+gh run list -L 5
+curl.exe -sS https://outbidfc.app/api/health
+```
+
+### Re-Render Promo Videos (`<promo-studio-dir>`)
+```powershell
+Set-Location '<promo-studio-dir>'
+
+# Rebuild 128 BPM music + SFX and pre-mix mastered audio (only if changing audio)
+python generate_audio.py
+python mix_final_audio.py
+
+# Render final MP4s
+npx remotion render OutbidFC-Shorts-9x16 '<artifacts-dir>/outbidfc-promo-9x16.mp4' --codec=h264 --crf=18 --concurrency=6
+npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4' --codec=h264 --crf=18 --concurrency=6
+```
+
+---
+
+## 10. Living Change Log
+
+> **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
+
+- **[CHANGED: 2027-01-01]** Published `OUTBIDFC_COMPLETE_GUIDE.md` to GitHub (scrubbed personal emails, account/zone IDs, bank details, and local machine paths for public repo safety) and added `AGENTS.md` enforcing always-read + inline `[CHANGED: YYYY-MM-DD]` updates on every change.
