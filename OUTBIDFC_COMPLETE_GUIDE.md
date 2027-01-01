@@ -1,7 +1,7 @@
 # OutbidFC — Complete Project & Session Master Documentation
 
 > **Document Generated:** 2027-01-01 (PKT)  
-> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `d1186d0`+ on `main`, auto-deployed via GitHub Actions) `[CHANGED: 2027-01-01]`  
+> **Project Status:** Live in production at **https://outbidfc.app** (code commits through `89e70e6`+ on `main`, auto-deployed via GitHub Actions; **Gumroad live checkout & payouts active**) `[CHANGED: 2027-01-01]`  
 > **Living Document Rule:** Read this file before starting any change in this repository. Whenever code, config, infrastructure, SEO, payments, or pending items change, update the affected lines with an inline **`[CHANGED: YYYY-MM-DD]`** marker and append a bullet to **`## 10. Living Change Log`** (see `AGENTS.md`).  
 > **Security Note:** This public repository copy intentionally omits private API keys, webhook secrets, OAuth tokens, personal emails, account/zone IDs, local user paths, and personal KYC/banking details.
 
@@ -275,7 +275,7 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `feat(payments)`: switch live checkout & Merchant of Record disclosures to Gumroad (`outbidfc.gumroad.com`), add Ping webhook & live License API v2 verification `[CHANGED: 2027-01-01]` |
+| `89e70e6` | 2027-01-01 | `feat(payments)`: switch live checkout & Merchant of Record disclosures to Gumroad (`outbidfc.gumroad.com`), add Ping webhook & live License API v2 verification `[CHANGED: 2027-01-01]` |
 | `d1186d0` | 2027-01-01 | `feat(payments)`: add SQLite `LicenseStore` DO, Paddle event lifecycle handling, `/pro/success` key claiming, and live OBS branding unlock `[CHANGED: 2027-01-01]` |
 | `ab21dc9` | 2027-01-01 | `fix(hero)`: refine desktop card-spread resting/hover bounds so hovered cards clear headline & viewport edge strictly `[CHANGED: 2027-01-01]` |
 | `c7c2b7f` | 2027-01-01 | `fix(hero)`: tighten card-spread bounds to prevent overlap and `320px` overflow `[CHANGED: 2027-01-01]` |
@@ -309,7 +309,7 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | Area | Status | What's Left / Limitation |
 |---|---|---|
-| **Gumroad Payouts & Publish** | Waiting on owner payout form | 1) Complete Pakistan bank payout & ID details in Gumroad `Settings → Payments`. 2) Click **Publish** on both saved Gumroad draft products (`OutbidFC Creator Pro` `$9/mo` and `OutbidFC Custom Event Setup` `$49`). Optionally migrate later to Polar.sh (`~5% + $0.50`) for lower fees once revenue grows. `[CHANGED: 2027-01-01]` |
+| **Gumroad Payouts & Live Checkout** | **Live & Active** `[CHANGED: 2027-01-01]` | Local Pakistan bank payout & ID details connected (`Set up payouts` complete). Both Gumroad products (`OutbidFC Creator Pro` `$9/mo` and `OutbidFC Custom Event Setup` `$49`) are **`Published`** and live on `/pro`. Optionally migrate later to Polar.sh (`~5% + $0.50`) for lower fees once revenue grows. `[CHANGED: 2027-01-01]` |
 | **Paddle (Legacy / Declined)** | Declined on AUP review | Paddle rejected `outbidfc.app` domain review; appeal form optional. Replaced with Gumroad on `/pro` and legal pages while keeping `/api/webhooks/paddle` intact. `[CHANGED: 2027-01-01]` |
 | **Creator Pro Entitlement Backend** | Built & live `[CHANGED: 2027-01-01]` | `LicenseStore` SQLite Durable Object now handles webhook key issuance, subscription lifecycle status updates, `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, and watermark-free OBS branding inside `/room/:code`. `[CHANGED: 2027-01-01]` |
 | **Cloudflare ECH Toggle** | Platform limitation (Free plan) | `HTTP/3 (QUIC)` is **OFF** (`alpn=h2` only), which fixes the major mobile drop cause. Cloudflare Free plan hides the `Encrypted Client Hello (ECH)` toggle, so `ech=` still appears in DNS Type 65. Only upgrade/ACM/API override could toggle ECH if a specific ISP still resets ECH TLS handshakes. |
@@ -372,6 +372,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Confirmed Gumroad payout setup completed (`Set up payouts` done) and published both Gumroad products live (`https://outbidfc.gumroad.com/l/creator-pro` `$9/mo` and `https://outbidfc.gumroad.com/l/custom-event-setup` `$49`). Live checkout on **https://outbidfc.app/pro** is now ready to accept real payments.
 - **[CHANGED: 2027-01-01]** Switched live checkout & Merchant of Record disclosures to **Gumroad** (`https://outbidfc.gumroad.com/l/creator-pro` & `/custom-event-setup`) after Paddle declined `outbidfc.app` under its AUP. Added `POST /api/webhooks/gumroad` Ping reconciliation, live `api.gumroad.com/v2/licenses/verify` checks in `POST /api/pro/verify` (15-min cache in `LicenseStore`), Gumroad `8-8-8-8` key support across `/pro/success` and `/room/:code` **Brand** modal, and fixed `/pro/success` subtitle centering.
 - **[CHANGED: 2027-01-01]** Wired end-to-end Paddle Billing v2 entitlement backend (`LicenseStore` SQLite Durable Object v2 migration), idempotent webhook lifecycle handling (`transaction.completed` + subscription events), `/api/pro/claim`, `/api/pro/verify`, `/api/pro/preferences`, inline `/pro` checkout error feedback, interactive `/pro/success` key claim/activation page, and live **Brand** modal in `/room/:code` that removes the OBS watermark and applies custom channel name/accent color.
 - **[CHANGED: 2027-01-01]** Refined desktop hero card-spread geometry (`margin: -96px`, resting `±9° / 0.81`, group hover `±20px / ±13° / 0.87`, direct pull-out `±22px / ±7° / 0.93`) so hovered cards keep a crisp dramatic hand-fan spread while strictly clearing both the `"Stage"` headline and the right viewport edge.
