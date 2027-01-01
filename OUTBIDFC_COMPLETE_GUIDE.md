@@ -84,7 +84,7 @@ Pulled via `scripts/fetch-ea-cards.mjs` (`npm run fetch:ea-cards`) from EA's pub
 - `/pro` — Pricing & Paddle Billing v2 checkout page (Community `$0`, Creator Pro `$9/mo`, Custom Event Setup `$49`)
 - `/pro/success` — Post-checkout confirmation page
 - `/terms`, `/privacy`, `/refund` — Paddle-compliant legal pages
-- `/sitemap.xml` (13 URLs), `/robots.txt`, `/llms.txt`, `/a8f4c2e91b7d406e8c3a5f29d1e07b42.txt` (IndexNow verification key)
+- `/sitemap.xml` (10 core SEO URLs; legal pages remain live & footer-linked), `/robots.txt`, `/llms.txt`, `/a8f4c2e91b7d406e8c3a5f29d1e07b42.txt` (IndexNow verification key) `[CHANGED: 2027-01-01]`
 
 **JSON & WebSocket API Routes:**
 - `GET /api/health` — Service health check
@@ -221,7 +221,7 @@ Diagnosed intermittent mobile `"connection error"` drops caused by Cloudflare ad
 - **Live Verification:** `15/15` rapid `curl.exe` fetches across `/`, `/fc-mobile`, `/fc-27`, `/pro`, and `/assets/lobby.js` returned `200`; live browser checks showed zero console/network errors and active `● Live` WebSocket room connections in `~2.0s`.
 
 ### SEO & Search Indexing
-- Canonical `301` redirects, `1200×630` `og-card.png`, full-bleed square icon suite (`favicon.ico` 16/32/48, `favicon-48.png`, `favicon-96.png`, `favicon-192.png`, `icon-512.png`, `apple-touch-icon.png`), `site.webmanifest`, `WebSite` + `Organization` JSON-LD (`logo` as `512×512` `ImageObject`), `/llms.txt`, `/robots.txt`, `/sitemap.xml` (`13` URLs). `[CHANGED: 2027-01-01]`
+- Canonical `301` redirects, `1200×630` `og-card.png`, full-bleed square icon suite (`favicon.ico` 16/32/48, `favicon-48.png`, `favicon-96.png`, `favicon-192.png`, `icon-512.png`, `apple-touch-icon.png`), `site.webmanifest`, `WebSite` (`alternateName`: `['Outbid FC', 'OutbidFC Auction', 'outbidfc.app']`) + `Organization` JSON-LD (`logo` as `512×512` `ImageObject`), homepage keywords targeting `FC auction` & `Outbid FC`, `/llms.txt`, `/robots.txt`, `/sitemap.xml` (`10` core SEO URLs). `[CHANGED: 2027-01-01]`
 - **Google Search Console:** Domain property `outbidfc.app` **Verified**; `sitemap.xml` **Success** (`13` discovered pages).
 - **Bing Webmaster Tools:** Imported & verified `https://outbidfc.app/`; `sitemap.xml` submitted (`Processing`, 0 errors); 5 core URLs (`/`, `/fc-mobile`, `/fc-27`, `/blog`, `/pro`) submitted.
 - **IndexNow:** Key hosted at `/a8f4c2e91b7d406e8c3a5f29d1e07b42.txt`; all `13` sitemap URLs submitted (`HTTP 202`).
@@ -270,7 +270,8 @@ Produced in Remotion 4 using real scrollbar-free `2×` screenshots of the live s
 
 | SHA | Date | Summary |
 |---|---|---|
-| *(current)* | 2027-01-01 | `fix(seo)`: add multi-size `favicon.ico`, `96/192/512` PNG icons, `site.webmanifest`, and `ImageObject` logo schema `[CHANGED: 2027-01-01]` |
+| *(current)* | 2027-01-01 | `seo`: target `FC auction` and `Outbid FC` keywords, expand `WebSite.alternateName`, focus sitemap on 10 core pages `[CHANGED: 2027-01-01]` |
+| `6cc9263` | 2027-01-01 | `fix(seo)`: add multi-size `favicon.ico`, `96/192/512` PNG icons, `site.webmanifest`, and `ImageObject` logo schema `[CHANGED: 2027-01-01]` |
 | `6374325` | 2027-01-01 | `chore`: sync generated `src/worker/inline-styles.ts` (post-`91c4dea` CSS bundle) and update living guide `[CHANGED: 2027-01-01]` |
 | `39c2fe7` | 2027-01-01 | `docs`: add living `OUTBIDFC_COMPLETE_GUIDE.md` and `AGENTS.md` update rules `[CHANGED: 2027-01-01]` |
 | `91c4dea` | 2027-01-01 | Add `main-content` skip-link landmark to live room arena |
@@ -360,6 +361,7 @@ npx remotion render OutbidFC-Promo-16x9 '<artifacts-dir>/outbidfc-promo-16x9.mp4
 
 > **How to mark updates:** Place an inline **`[CHANGED: YYYY-MM-DD]`** marker on each modified line/entry in sections above and append a dated bullet below.
 
+- **[CHANGED: 2027-01-01]** Live Google SERP audit confirmed `#1` for `fc mobile auction` (`/fc-mobile`) and `#1` for `ea fc 27 auction` (`/fc-27`). Optimized homepage `<title>`, `<meta name="description">`, hero subtitle, and `WebSite.alternateName` to target `FC auction` and `Outbid FC`; focused `sitemap.xml` on 10 core SEO URLs (removed `/terms`, `/privacy`, `/refund` from sitemap while keeping them `200 OK` and footer-linked).
 - **[CHANGED: 2027-01-01]** Added full Google Search favicon suite (`public/favicon.ico` 16/32/48, full-bleed `favicon-48/96/192.png`, `icon-512.png`, updated `apple-touch-icon.png`), `public/site.webmanifest`, raster-first `<link rel="icon">` order in `seo-layout.ts`, and `512×512` `ImageObject` `Organization.logo` / `publisher.logo` JSON-LD in `pages.ts` (fixes `/favicon.ico` 404 discovered via Google Search browser audit).
 - **[CHANGED: 2027-01-01]** Synced generated `src/worker/inline-styles.ts` (`49,296` bytes) so local clones stay clean and typecheck out-of-the-box; CI also regenerates it on every deploy.
 - **[CHANGED: 2027-01-01]** Published `OUTBIDFC_COMPLETE_GUIDE.md` to GitHub (scrubbed personal emails, account/zone IDs, bank details, and local machine paths for public repo safety) and added `AGENTS.md` enforcing always-read + inline `[CHANGED: YYYY-MM-DD]` updates on every change.

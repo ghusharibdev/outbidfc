@@ -154,7 +154,7 @@ export function renderHomePage(origin: string): string {
               The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
             </h1>
             <p class="hero-subtitle">
-              Host live player auctions in seconds—zero login, authentic FC-style shield cards, 4-3-3 pitch boards, mystery reveals, steal tokens, toggleable chaos events, and clean OBS overlays.
+              Host live multiplayer FC auctions on OutbidFC (Outbid FC) in seconds—zero login, authentic FC-style shield cards, 4-3-3 pitch boards, mystery reveals, steal tokens, toggleable chaos events, and clean OBS overlays.
             </p>
             <div class="hero-actions">
               <a href="/fc-mobile" class="btn btn-primary btn-lg">Play FC Mobile Mode</a>
@@ -283,9 +283,9 @@ export function renderHomePage(origin: string): string {
   </main>`;
 
   return renderPageShell({
-    title: 'OutbidFC — FC Mobile & EA FC 27 Live Player Auction Simulator',
+    title: 'OutbidFC — Free FC Auction Game for FC Mobile & EA FC 27',
     description:
-      'Free live multiplayer player auctions for FC Mobile Season 27 & EA FC 27. Real cards, mystery reveals, steals, chaos events, custom pools & OBS mode.',
+      'Play free live FC auctions on OutbidFC (Outbid FC) for FC Mobile Season 27 & EA FC 27. Real player cards, mystery reveals, steals, chaos events & OBS mode.',
     canonicalUrl: `${origin}/`,
     origin,
     activeNav: 'home',
@@ -295,7 +295,7 @@ export function renderHomePage(origin: string): string {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: 'OutbidFC',
-        alternateName: 'Outbid FC',
+        alternateName: ['Outbid FC', 'OutbidFC Auction', 'outbidfc.app'],
         url: `${origin}/`,
       },
       {
@@ -1004,9 +1004,6 @@ export function renderSitemapXml(origin: string): string {
     { loc: `${origin}/fc-27`, priority: '0.95', freq: 'weekly' },
     { loc: `${origin}/blog`, priority: '0.85', freq: 'weekly' },
     { loc: `${origin}/pro`, priority: '0.75', freq: 'monthly' },
-    { loc: `${origin}/terms`, priority: '0.4', freq: 'yearly' },
-    { loc: `${origin}/privacy`, priority: '0.4', freq: 'yearly' },
-    { loc: `${origin}/refund`, priority: '0.4', freq: 'yearly' },
     ...BLOG_POSTS.map((p) => ({
       loc: `${origin}/blog/${p.slug}`,
       priority: '0.8',
