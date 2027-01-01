@@ -193,7 +193,7 @@ export function renderHomePage(origin: string): string {
               World&apos;s First Free FC Mobile &amp; EA FC 27 Live Auction Arena
             </div>
             <h1 class="hero-title">
-              The Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
+              OutbidFC: Live Auction Stage for <span class="text-gradient">FC Mobile</span> &amp; <span class="text-gradient-gold">FC 27</span>
             </h1>
             <p class="hero-subtitle">
               Play the world&apos;s first free live multiplayer auction platform for FC Mobile &amp; EA FC 27 on OutbidFC (Outbid FC)—zero login, Winter Wonders &amp; Season 27 drops, position-smart pitch boards, mystery reveals, steal tokens, chaos events, and clean OBS overlays.
@@ -1329,6 +1329,9 @@ export function renderRobotsTxt(origin: string): string {
 Allow: /
 Disallow: /room/
 Disallow: /api/
+
+User-agent: Googlebot-Image
+Allow: /
 
 Sitemap: ${origin}/sitemap.xml
 `;

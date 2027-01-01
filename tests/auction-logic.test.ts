@@ -44,6 +44,7 @@ import {
   renderPrivacyPage,
   renderProPage,
   renderProSuccessPage,
+  renderRobotsTxt,
   renderSitemapXml,
 } from '../src/worker/pages';
 import type { ManagerState } from '../src/shared/types';
@@ -791,6 +792,11 @@ describe('Real-world auction deck, demand pruning & Accelerated Round', () => {
     expect(home).toContain('fc-shield-icon');
     expect(home).toContain('fc-badge-icon-crest');
     expect(home).toContain('Pelé');
+    expect(home).toContain('OutbidFC: Live Auction Stage for');
+    expect(home).toContain('type="image/x-icon" href="https://outbidfc.app/favicon.ico"');
+    expect(home).toContain('href="https://outbidfc.app/favicon-192.png"');
+    expect(home).toContain('name="application-name" content="OutbidFC"');
+    expect(renderRobotsTxt('https://outbidfc.app')).toContain('User-agent: Googlebot-Image');
     expect(fcm).toContain("World's First · FC Mobile Live Multiplayer Auction");
     expect(fc27).toContain("World's First · EA FC 27 Live Multiplayer Auction");
   });

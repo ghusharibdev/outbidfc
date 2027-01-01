@@ -88,7 +88,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
       <div>
         <div class="brand-text footer-brand">Outbid<span class="brand-accent">FC</span></div>
         <p class="footer-note">
-          Real-time multiplayer football player auction platform built for FC Mobile Season 27 &amp; EA FC 27 creators, leagues, and friends.
+          OutbidFC (Outbid FC) — the world&apos;s first free real-time multiplayer player auction platform built for FC Mobile Season 27 &amp; EA FC 27 creators, leagues, and friends.
         </p>
         <p class="footer-disclaimer">
           Independent football auction platform. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc.
@@ -134,14 +134,16 @@ export function renderPageShell(opts: SeoShellOptions): string {
   <meta name="description" content="${escapeHtml(opts.description)}" />
   <meta name="robots" content="${robots}" />
   <link rel="canonical" href="${escapeHtml(opts.canonicalUrl)}" />
-  <link rel="icon" href="/favicon.ico" sizes="any" />
-  <link rel="shortcut icon" href="/favicon.ico" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
-  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="icon" type="image/x-icon" href="${escapeHtml(opts.origin)}/favicon.ico" />
+  <link rel="shortcut icon" type="image/x-icon" href="${escapeHtml(opts.origin)}/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="48x48" href="${escapeHtml(opts.origin)}/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="${escapeHtml(opts.origin)}/favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="${escapeHtml(opts.origin)}/favicon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="${escapeHtml(opts.origin)}/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="${escapeHtml(opts.origin)}/apple-touch-icon.png" />
+  <link rel="manifest" href="${escapeHtml(opts.origin)}/site.webmanifest" />
+  <meta name="application-name" content="OutbidFC" />
+  <meta name="apple-mobile-web-app-title" content="OutbidFC" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="OutbidFC" />
   <meta property="og:title" content="${escapeHtml(opts.title)}" />
