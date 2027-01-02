@@ -355,6 +355,7 @@ export function renderHomePage(origin: string, supportEmail = 'support@outbidfc.
         url: `${origin}/`,
         email: supportEmail,
         sameAs: [
+          'https://www.instagram.com/outbidfc/',
           'https://outbidfc.gumroad.com',
           'https://github.com/ghusharibdev/outbidfc',
         ],

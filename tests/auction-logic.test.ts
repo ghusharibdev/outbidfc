@@ -549,7 +549,7 @@ describe('Creator Pro license store helpers & Paddle checkout UI', () => {
 
     const home = renderHomePage('https://outbidfc.app');
     expect(home).toContain('<title>OutbidFC (Outbid FC) — FC Mobile &amp; FC 27 Auction Game</title>');
-    expect(home).toContain('"sameAs":["https://outbidfc.gumroad.com","https://github.com/ghusharibdev/outbidfc"]');
+    expect(home).toContain('"sameAs":["https://www.instagram.com/outbidfc/","https://outbidfc.gumroad.com","https://github.com/ghusharibdev/outbidfc"]');
     expect(home).toContain('"contactType":"customer support"');
     expect(home).toContain('OutbidFC (also searched as Outbid FC)');
     expect(home).toMatch(/world.*first/i);

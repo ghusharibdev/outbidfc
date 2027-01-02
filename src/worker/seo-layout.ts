@@ -120,6 +120,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
     <div class="container footer-bottom">
       <span>© ${new Date().getUTCFullYear()} OutbidFC</span>
       <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="https://www.instagram.com/outbidfc/" target="_blank" rel="noopener">Instagram</a>
         <a href="mailto:${escapeHtml(supportEmail)}">Contact</a>
         <a href="/terms">Terms</a>
         <a href="/privacy">Privacy</a>
