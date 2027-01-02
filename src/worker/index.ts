@@ -201,17 +201,17 @@ app.use('*', async (c, next) => {
 // SEO & SSR Pages
 app.get('/', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderHomePage(origin));
+  return c.html(renderHomePage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/fc-mobile', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderModePage(origin, 'fc-mobile'));
+  return c.html(renderModePage(origin, 'fc-mobile', c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/fc-27', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderModePage(origin, 'fc-27'));
+  return c.html(renderModePage(origin, 'fc-27', c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/room/:code', async (c) => {
@@ -238,12 +238,16 @@ app.get('/room/:code', async (c) => {
 
 app.get('/blog', (c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderBlogIndexPage(origin));
+  return c.html(renderBlogIndexPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'));
 });
 
 app.get('/blog/:slug', (c) => {
   const origin = new URL(c.req.url).origin;
-  const html = renderBlogPostPage(origin, c.req.param('slug'));
+  const html = renderBlogPostPage(
+    origin,
+    c.req.param('slug'),
+    c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app',
+  );
   if (!html) return c.text('Article not found', 404);
   return c.html(html);
 });
@@ -837,7 +841,7 @@ app.get('/api/rooms/:code/ws', async (c) => {
 
 app.notFound((c) => {
   const origin = new URL(c.req.url).origin;
-  return c.html(renderNotFoundPage(origin), 404);
+  return c.html(renderNotFoundPage(origin, c.env.SUPPORT_EMAIL ?? 'support@outbidfc.app'), 404);
 });
 
 export default app;

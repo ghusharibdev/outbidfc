@@ -63,3 +63,8 @@ Add these repository secrets under **Settings → Secrets and variables → Acti
 
 ### Payments on `/pro`
 Live checkout and Merchant of Record billing run through **Gumroad** (`https://outbidfc.gumroad.com/l/creator-pro` and `https://outbidfc.gumroad.com/l/custom-event-setup`), configured via public vars in `wrangler.jsonc` with server-side reconciliation at `POST /api/webhooks/gumroad`.
+
+---
+
+## Support & Creator Collabs
+For support, bug reports, custom player pools, or creator collaborations: [support@outbidfc.app](mailto:support@outbidfc.app).

@@ -1877,6 +1877,12 @@ const RoomApp: React.FC<{ roomCode: string }> = ({ roomCode }) => {
                 </div>
               </form>
             )}
+            <p style={{ margin: 0, textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Need help with your key or OBS setup?{' '}
+              <a href="mailto:support@outbidfc.app" style={{ color: '#7dd3fc', textDecoration: 'underline' }}>
+                support@outbidfc.app
+              </a>
+            </p>
           </div>
         </div>
       )}

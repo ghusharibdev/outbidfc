@@ -26,6 +26,7 @@ export interface SeoShellOptions {
 
 export function renderPageShell(opts: SeoShellOptions): string {
   const ogImage = `${opts.origin}/og-card.png`;
+  const supportEmail = (opts.supportEmail || 'support@outbidfc.app').trim();
   const robots = opts.noIndex ? 'noindex, nofollow' : 'index, follow';
   const ldTags = (opts.jsonLd ?? [])
     .map(
@@ -90,6 +91,9 @@ export function renderPageShell(opts: SeoShellOptions): string {
         <p class="footer-note">
           OutbidFC (Outbid FC) — the world&apos;s first free real-time multiplayer player auction platform built for FC Mobile Season 27 &amp; EA FC 27 creators, leagues, and friends.
         </p>
+        <p class="footer-contact">
+          Support &amp; Creator Collabs: <a href="mailto:${escapeHtml(supportEmail)}">${escapeHtml(supportEmail)}</a>
+        </p>
         <p class="footer-disclaimer">
           Independent football auction platform. Not affiliated with, endorsed by, or sponsored by Electronic Arts Inc.
         </p>
@@ -116,7 +120,7 @@ export function renderPageShell(opts: SeoShellOptions): string {
     <div class="container footer-bottom">
       <span>© ${new Date().getUTCFullYear()} OutbidFC</span>
       <div style="display:flex;gap:14px;flex-wrap:wrap;">
-        <a href="mailto:${escapeHtml(opts.supportEmail ?? 'support@outbidfc.app')}">Contact</a>
+        <a href="mailto:${escapeHtml(supportEmail)}">Contact</a>
         <a href="/terms">Terms</a>
         <a href="/privacy">Privacy</a>
         <a href="/refund">Refunds</a>

@@ -100,7 +100,7 @@ function renderShieldSsr(p: import('../shared/types').PlayerCard, extraClass: st
   </div>`;
 }
 
-export function renderHomePage(origin: string): string {
+export function renderHomePage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const fcmPools = getPoolSummaries('fc-mobile');
   const fc27Pools = getPoolSummaries('fc-27');
   const fcmCardCount = fcmPools.reduce((sum, p) => sum + p.playerCount, 0);
@@ -164,6 +164,10 @@ export function renderHomePage(origin: string): string {
     {
       q: 'Can I play solo if my friends are offline?',
       a: 'Yes! Add 1 to 3 built-in AI Bot Managers when creating a room to test budgets, practice steal timing, or record solo auction videos.',
+    },
+    {
+      q: 'How do I contact support or request a custom creator pool?',
+      a: `Email ${supportEmail} anytime for creator collaborations, custom FC Mobile or EA FC 27 player pools, bug reports, or Creator Pro assistance.`,
     },
   ];
 
@@ -331,6 +335,7 @@ export function renderHomePage(origin: string): string {
     canonicalUrl: `${origin}/`,
     origin,
     activeNav: 'home',
+    supportEmail,
     scripts: ['/assets/lobby.js'],
     jsonLd: [
       {
@@ -348,6 +353,7 @@ export function renderHomePage(origin: string): string {
         description:
           'Independent live multiplayer football player auction platform for FC Mobile Season 27 and EA FC 27.',
         url: `${origin}/`,
+        email: supportEmail,
         sameAs: [
           'https://outbidfc.gumroad.com',
           'https://github.com/ghusharibdev/outbidfc',
@@ -355,7 +361,7 @@ export function renderHomePage(origin: string): string {
         contactPoint: {
           '@type': 'ContactPoint',
           contactType: 'customer support',
-          email: 'support@outbidfc.app',
+          email: supportEmail,
         },
         logo: {
           '@type': 'ImageObject',
@@ -390,7 +396,11 @@ export function renderHomePage(origin: string): string {
   });
 }
 
-export function renderModePage(origin: string, mode: GameMode): string {
+export function renderModePage(
+  origin: string,
+  mode: GameMode,
+  supportEmail = 'support@outbidfc.app',
+): string {
   const isMobile = mode === 'fc-mobile';
   const meta = getPublicModeMeta(mode);
   const path = isMobile ? '/fc-mobile' : '/fc-27';
@@ -494,6 +504,7 @@ export function renderModePage(origin: string, mode: GameMode): string {
     canonicalUrl: `${origin}${path}`,
     origin,
     activeNav: mode,
+    supportEmail,
     scripts: ['/assets/lobby.js'],
     jsonLd: [
       {
@@ -573,7 +584,7 @@ export function renderRoomPage(
   });
 }
 
-export function renderBlogIndexPage(origin: string): string {
+export function renderBlogIndexPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const cards = BLOG_POSTS.map(
     (post) => `
     <a href="/blog/${escapeHtml(post.slug)}" class="surface-card blog-card">
@@ -610,6 +621,7 @@ export function renderBlogIndexPage(origin: string): string {
     canonicalUrl: `${origin}/blog`,
     origin,
     activeNav: 'blog',
+    supportEmail,
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -624,7 +636,11 @@ export function renderBlogIndexPage(origin: string): string {
   });
 }
 
-export function renderBlogPostPage(origin: string, slug: string): string | null {
+export function renderBlogPostPage(
+  origin: string,
+  slug: string,
+  supportEmail = 'support@outbidfc.app',
+): string | null {
   const post = getBlogPost(slug);
   if (!post) return null;
 
@@ -700,6 +716,7 @@ export function renderBlogPostPage(origin: string, slug: string): string | null 
     canonicalUrl: `${origin}/blog/${post.slug}`,
     origin,
     activeNav: 'blog',
+    supportEmail,
     jsonLd: [
       {
         '@context': 'https://schema.org',
@@ -911,6 +928,9 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
       <p class="pricing-trust-strip" style="margin-top:8px;">
         Already upgraded? <a href="/pro/success" style="color:#7dd3fc;text-decoration:underline;text-underline-offset:3px;">Activate or recover your Creator Pro key</a>
       </p>
+      <p class="pricing-trust-strip" style="margin-top:6px;">
+        Creator collab, custom league pool, or billing question? Email <a href="mailto:${escapeHtml(email)}" style="color:#7dd3fc;text-decoration:underline;text-underline-offset:3px;">${escapeHtml(email)}</a>.
+      </p>
       <div id="paddle-checkout-status" class="checkout-status" role="status" aria-live="polite" hidden></div>
 
       <div class="surface-card legal-box">
@@ -933,6 +953,7 @@ export function renderProPage(origin: string, opts: ProPageOptions): string {
     canonicalUrl: `${origin}/pro`,
     origin,
     activeNav: 'pro',
+    supportEmail: email,
     content,
   });
 }
@@ -1121,6 +1142,7 @@ export function renderProSuccessPage(origin: string, supportEmail = 'support@out
     canonicalUrl: `${origin}/pro/success`,
     origin,
     noIndex: true,
+    supportEmail: email,
     content,
   });
 }
@@ -1174,6 +1196,7 @@ export function renderTermsPage(origin: string, supportEmail = 'support@outbidfc
     description: 'Terms of Service for OutbidFC live auction software, Creator Pro subscriptions, and Gumroad billing.',
     canonicalUrl: `${origin}/terms`,
     origin,
+    supportEmail,
     content,
   });
 }
@@ -1218,6 +1241,7 @@ export function renderPrivacyPage(origin: string, supportEmail = 'support@outbid
     description: 'Privacy Policy explaining how OutbidFC handles ephemeral auction room data, local storage, and Gumroad billing privacy.',
     canonicalUrl: `${origin}/privacy`,
     origin,
+    supportEmail,
     content,
   });
 }
@@ -1260,6 +1284,7 @@ export function renderRefundPage(origin: string, supportEmail = 'support@outbidf
     description: 'Clear 14-day refund and cancellation policy for OutbidFC Creator Pro subscriptions and Custom Event Setups.',
     canonicalUrl: `${origin}/refund`,
     origin,
+    supportEmail,
     content,
   });
 }
@@ -1297,7 +1322,7 @@ ${entries}
 </urlset>`;
 }
 
-export function renderNotFoundPage(origin: string): string {
+export function renderNotFoundPage(origin: string, supportEmail = 'support@outbidfc.app'): string {
   const content = `
   <main id="main-content" tabindex="-1" class="section">
     <div class="container narrow" style="text-align:center; padding: 60px 20px;">
@@ -1311,6 +1336,9 @@ export function renderNotFoundPage(origin: string): string {
         <a href="/fc-27" class="btn btn-secondary btn-lg">EA FC 27 Arena</a>
         <a href="/blog" class="btn btn-ghost btn-lg">Guides</a>
       </div>
+      <p style="margin-top:20px;font-size:0.86rem;color:var(--text-muted);">
+        Need help or found a broken link? Email <a href="mailto:${escapeHtml(supportEmail)}" style="color:#7dd3fc;text-decoration:underline;">${escapeHtml(supportEmail)}</a>.
+      </p>
     </div>
   </main>`;
 
@@ -1320,6 +1348,7 @@ export function renderNotFoundPage(origin: string): string {
     canonicalUrl: `${origin}/404`,
     origin,
     noIndex: true,
+    supportEmail,
     content,
   });
 }

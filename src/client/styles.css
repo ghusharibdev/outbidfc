@@ -991,6 +991,9 @@ textarea:focus-visible {
 @media (max-width: 720px) { .footer-grid { grid-template-columns: 1fr; } }
 .footer-brand { margin-bottom: 10px; }
 .footer-note { margin: 0 0 10px; font-size: 0.88rem; color: var(--text-muted); max-width: 420px; }
+.footer-contact { margin: 10px 0 10px; font-size: 0.84rem; color: #cbd5e1; }
+.footer-contact a { color: #7dd3fc; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.footer-contact a:hover { color: #bae6fd; }
 .footer-disclaimer { margin: 0; font-size: 0.76rem; color: var(--text-dim); }
 .footer-heading { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 12px; }
 .footer-links { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 0.88rem; color: var(--text-muted); }
